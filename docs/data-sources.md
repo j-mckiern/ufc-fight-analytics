@@ -4,16 +4,37 @@ Checked 2026-12-23 against each provider's own pages. No accounts were created, 
 
 ## Recommendation
 
+The user does not want a paid source, so this replaces the first recommendation (UFCalendar at $19/month).
+
 | Need | Source | Cost |
 |---|---|---|
-| Results, fight stats, fighter profiles, upcoming cards | UFCalendar Fight API, Hobby plan | $19/month |
-| Moneylines from several US sportsbooks | The Odds API, free plan | $0 |
+| Results, fight stats, fighter details | [Greco1899/scrape_ufc_stats](https://github.com/Greco1899/scrape_ufc_stats) CSV files | $0, no account |
+| Upcoming cards | Wikipedia's API | $0, no account |
+| Moneylines from several US sportsbooks | The Odds API, free plan | $0, free account |
 
-Start with free keys for both. Before paying, compare UFCalendar with fights already in `data/raw/`.
+Do not commit The Odds API data to the public repository: its terms forbid offering it as downloadable files.
 
-**Do not commit UFCalendar or The Odds API data to the public repository.** Both allow unlimited storage and showing data on a website, and both forbid offering it as a downloadable dataset or file.
+### Check against our data
 
-## Results, stats and cards
+Compared on 2026-12-23 with `data/raw/` in the main checkout (through 2026-10-03):
+
+- All 8,925 of our fights and all 2,750 of our fighters are present under the same ufcstats ids.
+- 17,745 of 17,808 fight stat rows are identical, 52 differ and 11 could not be matched by name.
+- It has the 9 events we are missing (117 fights, through 2026-12-12).
+- Birth dates are available for 2,604 of our fighters; we have 534.
+- In the missing events, 9 fighter names need manual matching, plus Bruno Silva.
+- It has no career averages. We would calculate them from the fight stats. For strikes landed per minute, 252 recently active fighters had a median difference of 0.005 from our stored value, but only 143 were within 0.05, so this needs more work.
+
+### Risks
+
+- It is one volunteer's project and could stop. The last refresh was 2026-12-13.
+- The data originally comes from ufcstats.com. The published code makes ordinary requests and has no way past the browser check. A plain request from this machine still got only the check page on 2026-12-23, so how the author's copy gets through is unknown.
+- The project is licensed GPL-3.0. Keep the credit and licence notice with any copied files.
+- Wikipedia cards list names, not ids, are edited by volunteers, and need credit (CC BY-SA).
+
+[fight-canon-db](https://github.com/jadevit/fight-canon-db) is also open and updated daily, but its code solves the ufcstats browser check, so it was ruled out.
+
+## Paid and limited-free services for results, stats and cards
 
 | | UFCalendar | FighterAPI | SportsDataIO | Sportradar |
 |---|---|---|---|---|
@@ -38,7 +59,7 @@ One event costs about 39 requests: 1 card, about 13 fights, about 26 fighter pro
 
 The free plan's 100 does not cover either. Results and stats without profile refreshes would take about 55 a month and could fit, but career averages would go stale.
 
-### Risks
+### UFCalendar risks
 
 - UFCalendar is a small independent company with no service guarantee and no licence from the UFC. It names ufcstats.com among its sources. We would be using its API as its terms allow, but its supply could be disrupted too.
 - Its example profile has empty `str_def` and `sub_avg` values, which the model uses. Check how common this is with a free key.
@@ -66,7 +87,6 @@ The Odds API details:
 ## Other routes
 
 - **Ask ufcstats.com for permission.** Its `robots.txt` allows all paths, but the browser check is the stronger signal, so we should not fetch it without a yes.
-- **Wikipedia's API** is open and lists upcoming and past cards, but has no fight stats. It is a possible free fallback for schedules.
 
 ## Matching fighters
 
