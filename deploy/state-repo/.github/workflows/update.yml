@@ -1,0 +1,108 @@
+# Template: copy this folder into the private state repository.
+# It does nothing in the public code repository. See docs/hosting.md there.
+name: Update data, model and site
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_retrain:
+        description: Retrain even if no new fights arrived
+        type: boolean
+        default: false
+  # Turn on once the replacement data source works from a manual run.
+  # schedule:
+  #   - cron: "17 14 * * 2,5"  # Tuesday: results, retrain. Friday: late card changes, odds.
+
+permissions:
+  contents: write  # push to this repository only
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+env:
+  UFC_DATA_DIR: ${{ github.workspace }}/state/data
+  UFC_MODELS_DIR: ${{ github.workspace }}/state/models
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: code
+    steps:
+      - name: Check out state
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: state
+
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: j-mckiern/ufc-fight-analytics
+          path: code
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install
+        run: uv sync --frozen --no-dev
+
+      # Add the new source's API key as an env entry on the steps that need it.
+      - name: Update data and reconcile results
+        run: uv run --no-sync ufc update-results
+
+      - name: Look for new fights
+        id: data
+        run: |
+          if [ -n "$(git -C ../state status --porcelain data/raw)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A failed retrain or odds fetch must not cost us the week's predictions,
+      # which can only be recorded before the event. The last step reports it.
+      - name: Retrain behind the gate
+        id: retrain
+        if: steps.data.outputs.changed == 'true' || inputs.force_retrain
+        continue-on-error: true
+        run: uv run --no-sync ufc retrain
+
+      - name: Rebuild fighter features
+        run: uv run --no-sync ufc prepare
+
+      - name: Predict the next card
+        run: uv run --no-sync ufc predict-card --save
+
+      - name: Save odds
+        id: odds
+        continue-on-error: true
+        run: uv run --no-sync ufc save-odds
+
+      - name: Export site data
+        run: uv run --no-sync ufc export-site --out ../state/site --max-data-age-days 45
+
+      - name: Commit state
+        working-directory: state
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Update $(date -u +%F)"
+          git push
+
+      - name: Rebuild the site
+        env:
+          DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$DEPLOY_HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK is not set, so the site was not rebuilt."
+            exit 0
+          fi
+          curl --fail --silent --show-error --output /dev/null -X POST "$DEPLOY_HOOK"
+
+      - name: Report partial failures
+        if: steps.retrain.outcome == 'failure' || steps.odds.outcome == 'failure'
+        run: |
+          echo "Published, but retrain=${{ steps.retrain.outcome }} odds=${{ steps.odds.outcome }}"
+          exit 1

@@ -113,3 +113,7 @@ Every step has a headless equivalent: `just scrape`, `just train`,
 
 Note: `data/raw/*.csv` (~2 MB) is committed so the project works out of the
 box and history is reproducible; it grows slowly as events are scraped.
+
+## Hosting
+
+[docs/hosting.md](docs/hosting.md) describes the planned website, the automatic update job, and the data files the site reads.
