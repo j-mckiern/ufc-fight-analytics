@@ -1,6 +1,6 @@
 # Data source comparison
 
-Checked 2026-12-23 against each provider's own pages. No accounts were created, so nothing here has been tested with a live key.
+Checked 2026-12-23 against each provider's own pages. The first two sources in the table below are built in and tested on real data. The Odds API is built from its documentation but has not been tried with a real key.
 
 ## Recommendation
 
@@ -19,11 +19,11 @@ Do not commit The Odds API data to the public repository: its terms forbid offer
 Compared on 2026-12-23 with `data/raw/` in the main checkout (through 2026-10-03):
 
 - All 8,925 of our fights and all 2,750 of our fighters are present under the same ufcstats ids.
-- 17,745 of 17,808 fight stat rows are identical, 52 differ and 11 could not be matched by name.
-- It has the 9 events we are missing (117 fights, through 2026-12-12).
-- Birth dates are available for 2,604 of our fighters; we have 534.
-- In the missing events, 9 fighter names need manual matching, plus Bruno Silva.
-- It has no career averages. We would calculate them from the fight stats. For strikes landed per minute, 252 recently active fighters had a median difference of 0.005 from our stored value, but only 143 were within 0.05, so this needs more work.
+- Every method, final round and winner agrees. 17,745 of 17,808 stat rows are identical, 52 differ and 11 were not compared.
+- 14 fights from 1994 to 2001 have a different weight class.
+- It adds 10 events: the 9 since 2026-10-03, and UFC 1 from 1993.
+- It fills in birth dates: 2,608 of our 2,750 fighters would have one, up from 534. Where we already had a date, 518 of 527 agree. Ours are kept.
+- It has no career averages or win/loss records, so new fighters have none and stored ones no longer update. The model on the leakage-fix branch does not use them.
 
 ### Risks
 
@@ -90,11 +90,14 @@ The Odds API details:
 
 ## Matching fighters
 
-None of the sources is known to share ufcstats ids. In `data/raw/fighters.csv`, only 534 of 2,750 fighters have a birth date, and the only exact duplicate name is Bruno Silva. Matching should therefore:
+The results dataset names fighters in each fight, and Wikipedia and the odds feed have only names. A name is accepted only if:
 
-1. Use a saved id mapping when there is one.
-2. Otherwise need a unique name match that birth date, height, reach or weight does not contradict.
-3. Send anything ambiguous to a review list and never guess.
+1. `data/fighter_aliases.csv` settles it, or
+2. it points to exactly one fighter whose listed weight is within two divisions of the bout.
+
+Anything else is reported, never guessed. On our existing fights without aliases, this matched 17,583 fighters correctly, none wrongly, and declined 43.
+
+The dataset's measurements file has a few rows under the wrong fighter. Those are detected by comparing names and ignored.
 
 ## Sources
 
