@@ -1,165 +1,100 @@
-"""Live betting odds from fightodds.io's public GraphQL API.
+"""Moneyline odds for upcoming UFC events, from several US sportsbooks.
 
-fightodds.io is a single-page app backed by an unauthenticated GraphQL endpoint
-(`https://api.fightodds.io/gql`). We use two operations:
-
-- ``allEvents`` for the upcoming schedule (filtered to UFC), and
-- ``eventOfferTable`` for one event's fights with per-sportsbook moneyline odds.
-
-Odds are American (moneyline); a book with no price for a fighter returns null.
-This module only fetches and reshapes the feed — the value math lives in
-``ufc.modeling.value`` and fighter-name matching happens there too, since this
-feed keys fighters by name (no ufcstats ids) and exposes no weight class.
+The odds feed covers all MMA and does not say which fights are the UFC's, so
+fights are picked out by matching names and dates to the upcoming card.
 """
+
+import logging
+from datetime import date, datetime, timedelta
 
 import requests
 
-GQL_URL = "https://api.fightodds.io/gql"
+from ufc.scraping.fighter_match import name_key, name_words
+from ufc.scraping.sources import OddsSource
+from ufc.scraping.the_odds_api import TheOddsApi
+from ufc.scraping.upcoming import CARD_SOURCE
 
-# fightodds serves the SPA from fightodds.io; the API accepts requests without
-# auth but expects browser-like Origin/Referer headers.
-_HEADERS = {
-    "Content-Type": "application/json",
-    "Origin": "https://fightodds.io",
-    "Referer": "https://fightodds.io/",
-}
+logger = logging.getLogger(__name__)
 
-_EVENTS_QUERY = """
-query($first: Int, $dateGte: Date, $orderBy: String) {
-  allEvents(first: $first, date_Gte: $dateGte, orderBy: $orderBy) {
-    edges { node { pk name date slug promotion { shortName } } }
-  }
-}
-"""
-
-_EVENT_ODDS_QUERY = """
-query($eventPk: Int!) {
-  sportsbooks: allSportsbooks(hasOdds: true) {
-    edges { node { shortName slug } }
-  }
-  eventOfferTable(pk: $eventPk) {
-    name
-    fightOffers {
-      edges {
-        node {
-          fighter1 { firstName lastName }
-          fighter2 { firstName lastName }
-          bestOdds1
-          bestOdds2
-          isCancelled
-          straightOffers {
-            edges {
-              node {
-                sportsbook { slug shortName }
-                outcome1 { odds }
-                outcome2 { odds }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-"""
+ODDS_SOURCE: OddsSource = TheOddsApi()
 
 
-def _gql(session: requests.Session, query: str, variables: dict) -> dict:
-    """POST a GraphQL query and return its ``data`` payload (raises on errors)."""
-    resp = session.post(
-        GQL_URL,
-        json={"query": query, "variables": variables},
-        headers=_HEADERS,
-        timeout=30,
-    )
-    resp.raise_for_status()
-    payload = resp.json()
-    if payload.get("errors"):
-        raise RuntimeError(f"fightodds GraphQL error: {payload['errors']}")
-    return payload["data"]
+def fetch_upcoming_odds_events(session: requests.Session, today: str) -> list[dict]:
+    """UFC events on or after ``today`` (YYYY-MM-DD), soonest first: {pk, name, date}.
 
-
-def _full_name(fighter: dict | None) -> str:
-    if not fighter:
-        return ""
-    return " ".join(
-        part for part in (fighter.get("firstName"), fighter.get("lastName")) if part
-    ).strip()
-
-
-def fetch_upcoming_odds_events(
-    session: requests.Session,
-    today: str,
-    first: int = 60,
-    promotion: str | None = "UFC",
-) -> list[dict]:
-    """Upcoming events on/after ``today`` (YYYY-MM-DD), soonest first.
-
-    Each event: ``{pk, name, date, slug}``. Filtered to ``promotion`` when given
-    (default UFC), since the model is trained on UFC fights only.
+    Uses no odds credits. Listed events may not have any odds yet.
     """
-    data = _gql(
-        session,
-        _EVENTS_QUERY,
-        {"first": first, "dateGte": today, "orderBy": "date"},
-    )
-    events = []
-    for edge in data["allEvents"]["edges"]:
-        node = edge["node"]
-        if promotion and (node.get("promotion") or {}).get("shortName") != promotion:
-            continue
-        events.append({
-            "pk": node["pk"],
-            "name": node["name"],
-            "date": node["date"],
-            "slug": node["slug"],
-        })
-    return events
-
-
-def fetch_event_odds(session: requests.Session, event_pk: int) -> dict:
-    """One event's odds table.
-
-    Returns ``{sportsbooks: [{slug, short_name}], fights: [...]}`` where each
-    fight is::
-
-        {
-            "fighter1_name": str, "fighter2_name": str,
-            "best_odds1": int | None, "best_odds2": int | None,
-            "is_cancelled": bool,
-            "offers": {book_slug: {"odds1": int | None, "odds2": int | None}},
-        }
-
-    ``offers`` maps a sportsbook slug to that book's American odds for each
-    fighter (either side may be null when the book has no price).
-    """
-    data = _gql(session, _EVENT_ODDS_QUERY, {"eventPk": event_pk})
-
-    sportsbooks = [
-        {"slug": e["node"]["slug"], "short_name": e["node"]["shortName"]}
-        for e in data["sportsbooks"]["edges"]
+    return [
+        {"pk": e["event_id"], "name": e["name"], "date": e["date"]}
+        for e in CARD_SOURCE.upcoming_events(session) if e["date"] >= today
     ]
 
-    table = data.get("eventOfferTable")
-    fights: list[dict] = []
-    if table:
-        for edge in table["fightOffers"]["edges"]:
-            node = edge["node"]
-            offers: dict[str, dict] = {}
-            for so in node["straightOffers"]["edges"]:
-                son = so["node"]
-                slug = son["sportsbook"]["slug"]
-                offers[slug] = {
-                    "odds1": (son["outcome1"] or {}).get("odds"),
-                    "odds2": (son["outcome2"] or {}).get("odds"),
-                }
-            fights.append({
-                "fighter1_name": _full_name(node["fighter1"]),
-                "fighter2_name": _full_name(node["fighter2"]),
-                "best_odds1": node.get("bestOdds1"),
-                "best_odds2": node.get("bestOdds2"),
-                "is_cancelled": bool(node.get("isCancelled")),
-                "offers": offers,
-            })
 
-    return {"sportsbooks": sportsbooks, "fights": fights}
+def _same_person(card_name: str, feed_name: str) -> bool:
+    """Same name, or one spelling with extra words ('Lance Gibson' / '... Jr.')."""
+    if name_key(card_name) == name_key(feed_name):
+        return True
+    a, b = set(name_words(card_name)), set(name_words(feed_name))
+    return min(len(a), len(b)) >= 2 and (a <= b or b <= a)
+
+
+def _find_offers(bout: dict, event_date: str, feed: list[dict]) -> dict | None:
+    """The feed's offers for a bout, with odds1 for fighter A and odds2 for B."""
+    a, b = bout["fighter_a_name"], bout["fighter_b_name"]
+    for fight in feed:
+        # Start times are in UTC, which can be the day after the card's local date.
+        starts = datetime.fromisoformat(fight["commence_time"]).date()
+        if abs(starts - date.fromisoformat(event_date)) > timedelta(days=1):
+            continue
+        one, two = fight["fighter1_name"], fight["fighter2_name"]
+        if _same_person(a, one) and _same_person(b, two):
+            return fight["offers"]
+        if _same_person(a, two) and _same_person(b, one):
+            return {
+                slug: {**offer, "odds1": offer["odds2"], "odds2": offer["odds1"]}
+                for slug, offer in fight["offers"].items()
+            }
+    return None
+
+
+def fetch_event_odds(session: requests.Session, event_pk: str) -> dict:
+    """One event's odds. Costs 1 credit.
+
+    Returns ``{sportsbooks: [{slug, short_name}], fights: [...]}`` where each
+    fight has fighter1_name, fighter2_name (spelled as on the card), best_odds1,
+    best_odds2, is_cancelled and ``offers``: {book_slug: {odds1, odds2}}. Odds
+    are American, and None when the book has no price. Bouts without odds are
+    left out.
+    """
+    event = next(
+        (e for e in CARD_SOURCE.upcoming_events(session) if e["event_id"] == event_pk), None
+    )
+    bouts = CARD_SOURCE.card(event["url"], session) if event else []
+    if not bouts:
+        return {"sportsbooks": [], "fights": []}
+
+    feed = ODDS_SOURCE.moneylines(session)
+    books: dict[str, str] = {}
+    fights = []
+    for bout in bouts:
+        offers = _find_offers(bout, event["date"], feed)
+        if not offers:
+            logger.info("No odds for %s vs %s", bout["fighter_a_name"], bout["fighter_b_name"])
+            continue
+        books.update({slug: offer["name"] for slug, offer in offers.items()})
+        fights.append({
+            "fighter1_name": bout["fighter_a_name"],
+            "fighter2_name": bout["fighter_b_name"],
+            "best_odds1": max((o["odds1"] for o in offers.values()
+                               if o["odds1"] is not None), default=None),
+            "best_odds2": max((o["odds2"] for o in offers.values()
+                               if o["odds2"] is not None), default=None),
+            "is_cancelled": False,
+            "offers": {slug: {"odds1": o["odds1"], "odds2": o["odds2"]}
+                       for slug, o in offers.items()},
+        })
+    return {
+        "sportsbooks": [{"slug": s, "short_name": n}
+                        for s, n in sorted(books.items(), key=lambda kv: kv[1])],
+        "fights": fights,
+    }

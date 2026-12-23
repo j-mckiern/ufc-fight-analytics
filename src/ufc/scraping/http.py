@@ -13,6 +13,8 @@ import time
 import requests
 from bs4 import BeautifulSoup
 
+from ufc.scraping.sources import SourceBlockedError
+
 BASE_URL = "http://ufcstats.com"
 MAX_RETRIES = 5
 USER_AGENT = "Mozilla/5.0 (compatible; UFC-Stats-Scraper/1.0)"
@@ -56,6 +58,8 @@ def get_html(url: str, session: requests.Session) -> str:
         if challenge:
             _solve_challenge(session, challenge.group(1), int(challenge.group(2)))
             continue
+        if "Checking your browser" in resp.text:
+            raise SourceBlockedError("ufcstats.com is blocking automated access.")
         return resp.text
 
     if last_exc is not None:

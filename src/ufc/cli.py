@@ -152,7 +152,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser(
-        "scrape", help="Incrementally scrape new events into data/raw"
+        "scrape", help="Add new completed events to data/raw"
     ).set_defaults(func=cmd_scrape)
     sub.add_parser("prepare", help="Build prepared datasets from data/raw").set_defaults(
         func=cmd_prepare
@@ -182,7 +182,12 @@ def main() -> None:
     )
 
     args = parser.parse_args()
-    args.func(args)
+    from ufc.scraping.sources import SourceError
+
+    try:
+        args.func(args)
+    except SourceError as exc:
+        raise SystemExit(f"Error: {exc}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,226 @@
+[
+ {
+  "id": "1",
+  "sport_key": "mma_mixed_martial_arts",
+  "sport_title": "MMA",
+  "commence_time": "2027-01-31T03:00:00Z",
+  "home_team": "Manel Kape",
+  "away_team": "Joshua Van",
+  "bookmakers": [
+   {
+    "key": "draftkings",
+    "title": "DraftKings",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Manel Kape",
+        "price": 130
+       },
+       {
+        "name": "Joshua Van",
+        "price": -155
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "fanduel",
+    "title": "FanDuel",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Manel Kape",
+        "price": 125
+       },
+       {
+        "name": "Joshua Van",
+        "price": -150
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "2",
+  "sport_key": "mma_mixed_martial_arts",
+  "sport_title": "MMA",
+  "commence_time": "2027-01-31T03:00:00Z",
+  "home_team": "Lance Gibson",
+  "away_team": "Michael Johnson",
+  "bookmakers": [
+   {
+    "key": "draftkings",
+    "title": "DraftKings",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Lance Gibson",
+        "price": 210
+       },
+       {
+        "name": "Michael Johnson",
+        "price": -250
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "fanduel",
+    "title": "FanDuel",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Lance Gibson",
+        "price": 200
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "3",
+  "sport_key": "mma_mixed_martial_arts",
+  "sport_title": "MMA",
+  "commence_time": "2027-01-31T03:00:00Z",
+  "home_team": "Carlos Prates",
+  "away_team": "Replacement Opponent",
+  "bookmakers": [
+   {
+    "key": "draftkings",
+    "title": "DraftKings",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Carlos Prates",
+        "price": -300
+       },
+       {
+        "name": "Replacement Opponent",
+        "price": 240
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "4",
+  "sport_key": "mma_mixed_martial_arts",
+  "sport_title": "MMA",
+  "commence_time": "2027-01-31T03:00:00Z",
+  "home_team": "Other Promotion",
+  "away_team": "Another Fighter",
+  "bookmakers": [
+   {
+    "key": "draftkings",
+    "title": "DraftKings",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Other Promotion",
+        "price": -110
+       },
+       {
+        "name": "Another Fighter",
+        "price": -110
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "5",
+  "sport_key": "mma_mixed_martial_arts",
+  "sport_title": "MMA",
+  "commence_time": "2027-06-01T03:00:00Z",
+  "home_team": "Tanner Boser",
+  "away_team": "Jose Montanha",
+  "bookmakers": [
+   {
+    "key": "draftkings",
+    "title": "DraftKings",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Tanner Boser",
+        "price": -110
+       },
+       {
+        "name": "Jose Montanha",
+        "price": -110
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "6",
+  "sport_key": "mma_mixed_martial_arts",
+  "sport_title": "MMA",
+  "commence_time": "2026-12-01T00:00:00Z",
+  "home_team": "Early Starter",
+  "away_team": "Late Finisher",
+  "bookmakers": [
+   {
+    "key": "draftkings",
+    "title": "DraftKings",
+    "last_update": "2026-12-23T00:00:00Z",
+    "markets": [
+     {
+      "key": "h2h",
+      "last_update": "2026-12-23T00:00:00Z",
+      "outcomes": [
+       {
+        "name": "Early Starter",
+        "price": -110
+       },
+       {
+        "name": "Late Finisher",
+        "price": -110
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+]
