@@ -98,14 +98,15 @@ st.divider()
 st.subheader("Retrain")
 st.write(
     "Retraining rebuilds the training set from everything in `data/raw` "
-    "(including newly scraped fights) and archives the current model."
+    "(including newly scraped fights). The new model replaces the current one "
+    "only if it does at least as well on recent fights neither was trained on."
 )
 if st.button("🔁 Approve & retrain model"):
     with st.spinner("Rebuilding features and training candidates…"):
         outcome = approve_and_retrain()
     clear_model_caches()
     old, new = outcome["old"], outcome["new"]
-    st.success(f"New model: {new['model_name']} (version {new['trained_at']})")
+    (st.success if outcome["promoted"] else st.warning)(outcome["reason"])
 
     def _metrics_row(meta):
         if not meta:
@@ -121,6 +122,6 @@ if st.button("🔁 Approve & retrain model"):
 
     comparison = [r for r in (_metrics_row(old), _metrics_row(new)) if r]
     st.dataframe(
-        pd.DataFrame(comparison, index=["before", "after"][-len(comparison):]),
+        pd.DataFrame(comparison, index=["current", "candidate"][-len(comparison):]),
         width="stretch",
     )
