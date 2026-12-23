@@ -25,15 +25,38 @@ Each run does this, in order:
 
 State is committed only at the end, so a failed run publishes nothing. Retraining and odds are exceptions: if either fails, the run still publishes, because predictions can only be recorded before an event. It is then marked failed so you get the alert.
 
-### Why a private state repository
+### Keeping the data private
 
-- **Data terms.** The likely replacement sources (`docs/data-sources.md`, on the data-sources branch) allow showing their data on a site but forbid offering it as a downloadable file. Committing it here, or attaching it to this repository's public workflow runs, would do that.
-- **Schedules keep running.** GitHub turns off scheduled workflows after 60 days without activity [in public repositories](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-- **No write token.** The job pushes to its own repository with the built-in token.
+No data provider is chosen yet. Both recommended ones (`docs/data-sources.md`, on the data-sources branch) allow storing their data and showing it on a site, but forbid offering it as a downloadable dataset or file. This design assumes that rule. If the final provider has no such rule, it still works.
 
-Making this repository private would also work with fewer parts, but the code would no longer be public.
+**Storage.** Raw data (`data/raw/`), predictions and odds snapshots (`data/odds.csv`) live only in the private state repository. The old ufcstats data already committed here stays in this repository's history, but new data is never added to it.
 
-The site must read `site/` on the server and never copy it into `public/`, for the same data-terms reason. `fighters.json` holds only what the fighter search needs.
+**Reading and writing.** The job runs in the state repository, so its checkout already contains the data. `UFC_DATA_DIR` and `UFC_MODELS_DIR` point the package at that checkout. The job checks out this public repository separately, without credentials, and pushes its results back with the built-in token, which cannot write to any other repository. Its logs are private too.
+
+**Could the site's JSON count as a downloadable dataset?** Possibly, if served as files, so treat it that way:
+
+| File | If public | Rule for the site |
+|---|---|---|
+| `fighters.json` | Riskiest: every fighter's name, record and weight | Search on the server and return a few matches |
+| `matchup/fighter_features.csv` | Clearly a dataset: every fighter's statistics | Bundle with the function only |
+| `value_bets.json` | Every saved sportsbook's prices for one card | Render on the server |
+| `next_event.json`, `results.json` | Small, but still files of provider data | Render on the server |
+| `model.json`, `manifest.json` | Our own numbers | No restriction |
+
+So nothing under `site/` goes in `public/`, no route returns a whole file, and the site offers no export button. A Next.js page also sends the browser any data passed to its client components, so pass only what is displayed. This is a cautious reading, not legal advice. Ask the chosen provider to confirm it.
+
+**Alternative: make this repository private**
+
+| | Private state repository (recommended) | One private repository |
+|---|---|---|
+| Code visible to others | Yes | No |
+| Actions cost of the update job | Uses the private allowance | The same |
+| Actions cost of tests on this code | Free, because the repository is public | Uses the private allowance |
+| Schedule pause after 60 days | Not documented for private repositories | The same |
+| Extra parts | A second repository and a read token for Vercel | None |
+| Vercel Hobby | Builds from this public repository | [Commits must be authored by the account owner](https://vercel.com/docs/git), so the job's own commits may not deploy |
+
+The [private allowance](https://docs.github.com/en/billing/concepts/product-billing/github-actions) on GitHub Free is $12 of compute a month, about 2,000 minutes on a standard Linux runner. The update job needs roughly 45, so cost does not decide this. The choice is between public code and fewer parts. Going private would not recall copies or forks people already have.
 
 ## Matchup predictions
 
@@ -62,7 +85,7 @@ The site must read `site/` on the server and never copy it into `public/`, for t
 | `v1/value_bets.json` | Every saved sportsbook price, with implied probability, edge and expected value |
 | `v1/results.json` | Track record: accuracy, Brier score, every scored prediction |
 | `v1/model.json` | Model status, candidate metrics, last 20 gate decisions |
-| `v1/fighters.json` | Fighter search for the matchup page |
+| `v1/fighters.json` | Fighter search for the matchup page, on the server only |
 | `matchup/` | Inputs for the matchup function, whose response follows the `matchup` definition |
 
 - `event` is `null` when no upcoming card is saved.
@@ -100,8 +123,8 @@ If the GitHub token expires, builds fail and the last good site stays up. Note i
 |---|---|
 | GitHub Actions | $0. About 9 runs of 5 minutes (estimate) is about $0.30 of the [$12 included](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Without a payment method, runs stop instead of billing |
 | Vercel Hobby | $0. Includes 100 GB of transfer, 1 million function calls and 4 hours of CPU ([limits](https://vercel.com/docs/plans/hobby)) |
-| Data source | $19 for the recommended plan, per `docs/data-sources.md` |
-| Odds | $0 on the recommended free plan |
+| Data source | $19 if the recommended plan is chosen, per `docs/data-sources.md` |
+| Odds | $0 if the recommended free plan is chosen |
 
 [Vercel's terms](https://vercel.com/legal/terms) limit Hobby to "personal or non-commercial use" and do not define commercial. Sportsbook affiliate links or ads on the value bets page would be hard to call non-commercial; plan on [Pro at $20](https://vercel.com/pricing) before adding any.
 
