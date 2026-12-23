@@ -1,0 +1,1055 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UFC site data, version 1",
+  "description": "One definition per published file (NAME.json), plus 'matchup' for the matchup function's response. Probabilities are 0-1, odds are American moneylines, prob_a is fighter A's chance.",
+  "$defs": {
+    "fighter_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "fighter_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "wins",
+        "losses",
+        "ties",
+        "stance",
+        "age",
+        "height_in",
+        "weight_lb",
+        "reach_in",
+        "slpm",
+        "str_acc_dec",
+        "sapm",
+        "str_def_dec",
+        "td_avg",
+        "td_acc_dec",
+        "td_def_dec",
+        "sub_avg"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "wins": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "losses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ties": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stance": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "age": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "height_in": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight_lb": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reach_in": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "slpm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "str_acc_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sapm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "str_def_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "td_avg": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "td_acc_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "td_def_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sub_avg": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "fighter_detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "wins",
+        "losses",
+        "ties",
+        "stance",
+        "age",
+        "height_in",
+        "weight_lb",
+        "reach_in",
+        "slpm",
+        "str_acc_dec",
+        "sapm",
+        "str_def_dec",
+        "td_avg",
+        "td_acc_dec",
+        "td_def_dec",
+        "sub_avg",
+        "recent_fights"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "wins": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "losses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ties": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stance": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "age": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "height_in": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight_lb": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reach_in": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "slpm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "str_acc_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sapm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "str_def_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "td_avg": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "td_acc_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "td_def_dec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sub_avg": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "recent_fights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "date",
+              "opponent_id",
+              "opponent_name",
+              "result",
+              "method",
+              "round",
+              "weight_class"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "opponent_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "opponent_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "result": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "method": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "round": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "weight_class": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "side_price": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "odds",
+        "implied_prob",
+        "edge",
+        "ev"
+      ],
+      "properties": {
+        "odds": {
+          "type": "integer"
+        },
+        "implied_prob": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "edge": {
+          "type": "number"
+        },
+        "ev": {
+          "type": "number"
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "generated_at",
+        "model_version",
+        "data_through",
+        "files"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "generated_at": {
+          "type": "string"
+        },
+        "model_version": {
+          "type": "string"
+        },
+        "data_through": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "next_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "event"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "event": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "date",
+                "bouts"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "bouts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "weight_class",
+                      "status",
+                      "fighter_a",
+                      "fighter_b",
+                      "prob_a",
+                      "predicted_winner_id",
+                      "model_version",
+                      "predicted_at"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "weight_class": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "predicted",
+                          "no_prediction"
+                        ]
+                      },
+                      "fighter_a": {
+                        "$ref": "#/$defs/fighter_detail"
+                      },
+                      "fighter_b": {
+                        "$ref": "#/$defs/fighter_detail"
+                      },
+                      "prob_a": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "predicted_winner_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "model_version": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "predicted_at": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "value_bets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "event",
+        "captured_at",
+        "books",
+        "bouts"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "event": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "date"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              }
+            }
+          ]
+        },
+        "captured_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "books": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "bouts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "weight_class",
+              "fighter_a",
+              "fighter_b",
+              "prob_a",
+              "offers"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "weight_class": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fighter_a": {
+                "$ref": "#/$defs/fighter_ref"
+              },
+              "fighter_b": {
+                "$ref": "#/$defs/fighter_ref"
+              },
+              "prob_a": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "offers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "book",
+                    "side_a",
+                    "side_b",
+                    "value_side"
+                  ],
+                  "properties": {
+                    "book": {
+                      "type": "string"
+                    },
+                    "side_a": {
+                      "$ref": "#/$defs/side_price"
+                    },
+                    "side_b": {
+                      "$ref": "#/$defs/side_price"
+                    },
+                    "value_side": {
+                      "enum": [
+                        "a",
+                        "b",
+                        null
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "results": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "summary",
+        "by_model",
+        "pending",
+        "events"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scored",
+            "accuracy",
+            "brier"
+          ],
+          "properties": {
+            "scored": {
+              "type": "integer"
+            },
+            "accuracy": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "brier": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "by_model": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "model_version",
+              "scored",
+              "accuracy",
+              "brier"
+            ],
+            "properties": {
+              "model_version": {
+                "type": "string"
+              },
+              "scored": {
+                "type": "integer"
+              },
+              "accuracy": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "brier": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "pending": {
+          "type": "integer"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "date",
+              "bouts"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "bouts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "weight_class",
+                    "fighter_a",
+                    "fighter_b",
+                    "prob_a",
+                    "predicted_winner_id",
+                    "actual_winner_id",
+                    "method",
+                    "correct",
+                    "model_version"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "weight_class": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fighter_a": {
+                      "$ref": "#/$defs/fighter_ref"
+                    },
+                    "fighter_b": {
+                      "$ref": "#/$defs/fighter_ref"
+                    },
+                    "prob_a": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "predicted_winner_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "actual_winner_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "method": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "correct": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "model_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "version",
+        "algorithm",
+        "train_fights",
+        "test_fights",
+        "test_from",
+        "feature_count",
+        "weight_classes",
+        "candidates",
+        "data",
+        "retrains"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "version": {
+          "type": "string"
+        },
+        "algorithm": {
+          "type": "string"
+        },
+        "train_fights": {
+          "type": "integer"
+        },
+        "test_fights": {
+          "type": "integer"
+        },
+        "test_from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "feature_count": {
+          "type": "integer"
+        },
+        "weight_classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "algorithm",
+              "metrics"
+            ],
+            "properties": {
+              "algorithm": {
+                "type": "string"
+              },
+              "metrics": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "through",
+            "fights",
+            "fighters"
+          ],
+          "properties": {
+            "through": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "fights": {
+              "type": "integer"
+            },
+            "fighters": {
+              "type": "integer"
+            }
+          }
+        },
+        "retrains": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at",
+              "promoted",
+              "reason",
+              "old_version",
+              "new_version"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "promoted": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "old_version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "new_version": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "fighters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "fighters"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "fighters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "wins",
+              "losses",
+              "ties",
+              "weight_lb"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "wins": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "losses": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "ties": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "weight_lb": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "matchup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "model_version",
+        "weight_class",
+        "fighter_a",
+        "fighter_b",
+        "prob_a",
+        "prob_b",
+        "predicted_winner_id"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "model_version": {
+          "type": "string"
+        },
+        "weight_class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fighter_a": {
+          "$ref": "#/$defs/fighter_profile"
+        },
+        "fighter_b": {
+          "$ref": "#/$defs/fighter_profile"
+        },
+        "prob_a": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "prob_b": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "predicted_winner_id": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

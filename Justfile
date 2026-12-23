@@ -13,6 +13,14 @@ prepare:
 train:
     uv run ufc train
 
+# Train a candidate and keep it only if it does at least as well as the current model
+retrain:
+    uv run ufc retrain
+
+# Write the website's data files (see docs/hosting.md)
+export-site *ARGS:
+    uv run ufc export-site {{ARGS}}
+
 # Predict the next upcoming event's card (add --save via: just predict-card --save)
 predict-card *ARGS:
     uv run ufc predict-card {{ARGS}}

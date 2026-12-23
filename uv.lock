@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -1900,6 +1900,7 @@ source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "joblib" },
+    { name = "jsonschema" },
     { name = "jupyter" },
     { name = "matplotlib" },
     { name = "numpy" },
@@ -1919,6 +1920,7 @@ dev = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.14.3" },
     { name = "joblib", specifier = ">=1.4" },
+    { name = "jsonschema", specifier = ">=4.26" },
     { name = "jupyter", specifier = ">=1.1.1" },
     { name = "matplotlib", specifier = ">=3.10.8" },
     { name = "numpy", specifier = ">=2.4.2" },

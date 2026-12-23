@@ -147,6 +147,52 @@ def cmd_model_info(args) -> None:
     print(json.dumps(meta, indent=2))
 
 
+def cmd_retrain(args) -> None:
+    from ufc.tracking.retrain import approve_and_retrain
+
+    print(approve_and_retrain()["reason"])
+
+
+def cmd_save_odds(args) -> None:
+    from datetime import date
+
+    from ufc.scraping.http import make_session
+    from ufc.scraping.odds import fetch_event_odds, fetch_upcoming_odds_events
+    from ufc.tracking.odds_store import append_odds, find_odds_event
+    from ufc.tracking.store import load_predictions, next_event_rows
+
+    today = date.today().isoformat()
+    rows = next_event_rows(load_predictions(), today)
+    if len(rows) == 0:
+        print("No saved predictions for an upcoming event.")
+        return
+    session = make_session()
+    event = find_odds_event(
+        fetch_upcoming_odds_events(session, today), str(rows.iloc[0]["event_date"])
+    )
+    if event is None:
+        print("The odds feed has no event on that date yet.")
+        return
+    added = append_odds(rows, fetch_event_odds(session, event["pk"]))
+    print(f"Saved {added} prices for {event['name']}.")
+
+
+def cmd_export_site(args) -> None:
+    from pathlib import Path
+
+    from ufc.site.export import StaleDataError, export_site
+
+    try:
+        manifest = export_site(
+            Path(args.out), max_data_age_days=args.max_data_age_days
+        )
+    except StaleDataError as exc:
+        raise SystemExit(f"Not exported: {exc}")
+    print(f"Exported {len(manifest['files'])} files to {args.out} "
+          f"(model {manifest['model_version']}, data through "
+          f"{manifest['data_through']}).")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="ufc", description="UFC fight analytics")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -180,6 +226,23 @@ def main() -> None:
     sub.add_parser("model-info", help="Show current model metadata").set_defaults(
         func=cmd_model_info
     )
+
+    sub.add_parser(
+        "retrain",
+        help="Train a candidate; replace the model only if it does at least as well",
+    ).set_defaults(func=cmd_retrain)
+    sub.add_parser(
+        "save-odds", help="Record current odds for the next saved event"
+    ).set_defaults(func=cmd_save_odds)
+    export_site = sub.add_parser(
+        "export-site", help="Write the website's JSON and matchup runtime"
+    )
+    export_site.add_argument("--out", default="site-data", help="Output directory")
+    export_site.add_argument(
+        "--max-data-age-days", type=int,
+        help="Fail without writing if the newest stored fight is older than this",
+    )
+    export_site.set_defaults(func=cmd_export_site)
 
     args = parser.parse_args()
     args.func(args)

@@ -93,3 +93,15 @@ def append_predictions(
         )
         save_predictions(combined, path)
     return len(new_rows)
+
+
+def next_event_rows(predictions: pd.DataFrame, today: str) -> pd.DataFrame:
+    """Saved rows for the soonest event on or after today (YYYY-MM-DD)."""
+    upcoming = predictions[
+        predictions["status"].isin(["pending", "skipped_debut"])
+        & (predictions["event_date"].astype(str) >= today)
+    ]
+    if len(upcoming) == 0:
+        return upcoming
+    first = upcoming.sort_values("event_date", kind="stable").iloc[0]
+    return upcoming[upcoming["event_id"] == first["event_id"]]
