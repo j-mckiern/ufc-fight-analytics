@@ -35,7 +35,11 @@ def make_fighters_df():
         ["f7", "Echo Eel", "", 5, 0, 0, 71, 155, 73, "Switch", 24,
          np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan],
     ]
-    return pd.DataFrame(rows, columns=cols)
+    fighters = pd.DataFrame(rows, columns=cols)
+    # Only f1 has a known date of birth, as with fighters scraped more recently.
+    dob = fighters["fighter_id"].map({"f1": "1997-06-15"})
+    fighters.insert(cols.index("age"), "dob", dob)
+    return fighters
 
 
 def make_fights_df():
@@ -85,6 +89,48 @@ def make_fight_stats_df():
         ["ft9", "f4", "L", 8, 20, 0, 0, 0, 15],
     ]
     return pd.DataFrame(rows, columns=cols)
+
+
+def make_random_raw(n_fighters, n_events, seed=0):
+    """Larger raw tables with repeat fighters, no contests, and missing profiles."""
+    rng = np.random.default_rng(seed)
+    ids = [f"r{i}" for i in range(n_fighters)]
+    n = n_fighters
+    age = rng.integers(22, 45, n).astype(float)
+    dob = pd.Series(pd.Timestamp("2026-03-18") - pd.to_timedelta(age * 365.25 + 100, "D"))
+    fighters = pd.DataFrame({
+        "fighter_id": ids, "name": ids,
+        "height_in": np.where(rng.random(n) < 0.1, np.nan, rng.integers(64, 78, n)),
+        "weight_lb": 155.0,
+        "reach_in": np.where(rng.random(n) < 0.3, np.nan, rng.integers(64, 80, n)),
+        "stance": rng.choice(["Orthodox", "Southpaw", None], n),
+        "dob": dob.dt.strftime("%Y-%m-%d").where(rng.random(n) < 0.3),
+        "age": np.where(rng.random(n) < 0.1, np.nan, age),
+    })
+    fights, stats = [], []
+    for e in range(n_events):
+        date = pd.Timestamp("2018-01-01") + pd.Timedelta(days=50 * e)
+        card = rng.permutation(ids)[:16]
+        for k in range(8):
+            fight_id = f"e{e}b{k}"
+            method = rng.choice(["U-DEC", "KO/TKO", "SUB", "CNC"], p=[0.5, 0.25, 0.2, 0.05])
+            fights.append([fight_id, date, rng.choice(["Lightweight", "Welterweight"]),
+                           method, int(rng.integers(1, 4))])
+            results = ("NC", "NC") if method == "CNC" else ("W", "L")
+            for fighter_id, result in zip(card[2 * k: 2 * k + 2], results):
+                thrown, shot = int(rng.integers(0, 150)), int(rng.integers(0, 8))
+                stats.append([fight_id, fighter_id, result,
+                              int(rng.integers(0, thrown + 1)), thrown,
+                              int(rng.integers(0, shot + 1)), shot,
+                              int(rng.integers(0, 3)), int(rng.integers(0, 400))])
+    return (
+        fighters,
+        pd.DataFrame(fights, columns=["fight_id", "event_date", "weight_class", "method", "round"]),
+        pd.DataFrame(stats, columns=[
+            "fight_id", "fighter_id", "result", "sig_strikes", "sig_attempted",
+            "td", "td_attempted", "sub_attempts", "control_time",
+        ]),
+    )
 
 
 def write_raw_dir(raw):

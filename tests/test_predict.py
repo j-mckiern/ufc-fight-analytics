@@ -1,8 +1,11 @@
 import json
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from ufc.features.build import build_training_data
+from ufc.features.transform import SchemaMismatchError
 from ufc.modeling.predict import (
     FighterNotFoundError,
     build_feature_row,
@@ -11,7 +14,7 @@ from ufc.modeling.predict import (
     predict_matchup,
 )
 from ufc.modeling.registry import load_model_bundle
-from ufc.modeling.train import train_and_save
+from ufc.modeling.train import candidate_models, train_and_save
 
 
 from conftest import write_raw_dir
@@ -47,6 +50,37 @@ def test_predict_matchup_probabilities(trained):
     assert abs(result["prob_a"] + result["prob_b"] - 1.0) < 1e-12
     assert result["predicted_winner_id"] in {"f1", "f2"}
     assert result["model_version"] == bundle.model_version
+
+
+def test_swapping_fighters_flips_the_probability(trained):
+    bundle, ff, _ = trained
+    ids = ff["fighter_id"].tolist()
+    for a in ids:
+        for b in ids:
+            if a == b:
+                continue
+            ab = predict_matchup(bundle, ff, a, b, "Lightweight", "2025-06-01")
+            ba = predict_matchup(bundle, ff, b, a, "Lightweight", "2025-06-01")
+            assert ab["prob_a"] == pytest.approx(1 - ba["prob_a"], abs=1e-12)
+            assert ab["predicted_winner_id"] == ba["predicted_winner_id"]
+
+
+@pytest.mark.parametrize("name", list(candidate_models()))
+def test_every_candidate_is_symmetric(name):
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(300, 4)), columns=list("wxyz"))
+    y = (X["w"] + rng.normal(size=300) > 0.4).astype(int)
+    model = candidate_models()[name].fit(X, y)
+    p, swapped = model.predict_proba(X)[:, 1], model.predict_proba(-X)[:, 1]
+    np.testing.assert_allclose(p, 1 - swapped, atol=1e-12)
+    assert p.std() > 0.01
+
+
+def test_old_bundle_fails_with_instructions(tmp_path):
+    (tmp_path / "model.joblib").write_bytes(b"")
+    (tmp_path / "metadata.json").write_text('{"prep_params": {"impute": {}}}')
+    with pytest.raises(SchemaMismatchError, match="ufc train"):
+        load_model_bundle(tmp_path)
 
 
 def test_predict_matchup_debut_raises(trained):

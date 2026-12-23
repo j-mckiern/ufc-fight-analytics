@@ -1,19 +1,14 @@
 """Matchup and card prediction against the current model bundle.
 
-Feature rows are built from the fighter_features lookup table and passed
-through the bundle's fitted ImputationParams, so a prediction row gets exactly
-the same imputation the training matrix got. Fighters absent from the lookup
+Rows are built from the fighter_features lookup table and go through the same
+PrepParams.transform as the training matrix. Fighters absent from the lookup
 (debuts) are skipped with a warning entry — they never crash a card run.
 """
 
-import numpy as np
 import pandas as pd
 
-from ufc.features.history import HIST_FEATURES
-from ufc.features.matchups import PROFILE_COLS
+from ufc.features.matchups import single_matchup
 from ufc.modeling.registry import ModelBundle
-
-PROFILE_NUMERIC = [c for c in PROFILE_COLS if c not in ("fighter_id", "stance")]
 
 
 class FighterNotFoundError(Exception):
@@ -29,14 +24,6 @@ def get_fighter_by_id(fighter_features: pd.DataFrame, fighter_id: str) -> pd.Ser
     return rows.iloc[0]
 
 
-def _age(fighter: pd.Series, event_date) -> float:
-    dob = fighter.get("dob")
-    if event_date is not None and pd.notna(dob):
-        days = (pd.Timestamp(event_date) - pd.Timestamp(dob)).days
-        return float(np.floor(days / 365.2425))
-    return fighter.get("age", np.nan)
-
-
 def build_feature_row(
     fighter_a: pd.Series,
     fighter_b: pd.Series,
@@ -44,24 +31,15 @@ def build_feature_row(
     bundle: ModelBundle,
     event_date=None,
 ) -> pd.DataFrame:
-    """Assemble one model-ready row, imputed and encoded like training data."""
-    params = bundle.params
-    row: dict = {}
-    for suffix, fighter in (("a", fighter_a), ("b", fighter_b)):
-        for col in PROFILE_NUMERIC + HIST_FEATURES:
-            row[f"{col}_{suffix}"] = fighter.get(col, np.nan)
-        row[f"age_{suffix}"] = _age(fighter, event_date)
-        row[f"stance_{suffix}"] = fighter.get("stance", np.nan)
-    # The imputer looks up per-weight-class medians by the raw class name;
-    # rare-class collapse only applies to the dummy encoding below.
-    row["weight_class"] = weight_class if weight_class else "Other"
+    """Assemble one model-ready row, exactly as training would.
 
-    X = params.impute.transform(pd.DataFrame([row]))
-
-    if X.loc[0, "weight_class"] not in params.kept_weight_classes:
-        X.loc[0, "weight_class"] = "Other"
-    X = pd.get_dummies(X, columns=["stance_a", "stance_b", "weight_class"], dtype=int)
-    return X.reindex(columns=params.feature_cols, fill_value=0)
+    event_date sets both fighters' age and layoff; it defaults to today.
+    """
+    if event_date is None or pd.isna(event_date):
+        event_date = pd.Timestamp.today().normalize()
+    return bundle.params.transform(
+        single_matchup(fighter_a, fighter_b, event_date, weight_class)
+    )
 
 
 def predict_matchup(
