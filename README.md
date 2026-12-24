@@ -41,6 +41,7 @@ ufc-fight-analytics/
 │   ├── tracking/            # Predictions store, result reconciliation, retrain
 │   └── cli.py               # `ufc` command-line entry point
 ├── app/                     # Streamlit UI (matchup, card, value-bets, review, model)
+├── web/                     # Website (Next.js) + the Python matchup function
 ├── notebooks/exploration.ipynb  # EDA + model diagnostics (imports ufc.*)
 ├── tests/                   # pytest suite with synthetic + saved-HTML fixtures
 ├── data/
@@ -73,6 +74,7 @@ ufc-fight-analytics/
 
 ```bash
 uv sync            # install dependencies (installs the ufc package editable)
+just web           # website at http://localhost:3000 (needs Node 24 and `just prepare`)
 just app           # launch the Streamlit UI
 
 # or headless:
@@ -82,6 +84,20 @@ just predict-card --save       # predict the next event and record it
 just update-results            # after the event: fetch results + score
 just test                      # run the test suite
 ```
+
+## Website
+
+`just web` exports the current data to `web/.data`, builds the site and starts it
+with the matchup service. The site only reads: save cards, fetch results and
+retrain with the commands above, then run `just web-data` to refresh it.
+
+- **Fight card**: every saved card split into main card, prelims and early prelims, with a
+  full breakdown per fight. The split comes from Wikipedia: `just predict-card --save` looks
+  it up, and `just save-sections` checks again if it wasn't announced yet
+- **Value bets**: fights where a saved sportsbook price pays more than the model's chance suggests
+- **Matchup**: any two fighters against each other
+- **Results**: each saved pick against what happened
+- **Model**: what it uses, what it can't see and how it was tested
 
 ## Trying it out
 
@@ -108,7 +124,7 @@ Every step has a headless equivalent: `just scrape`, `just train`,
 - **pandas / numpy** for data processing
 - **BeautifulSoup + requests** for scraping (handles ufcstats.com's
   proof-of-work anti-bot gate)
-- **Streamlit** for the UI
+- **Next.js** for the website, **Streamlit** for the original UI
 - **pytest** for tests, **just** for task running
 
 Note: `data/raw/*.csv` (~2 MB) is committed so the project works out of the
@@ -116,4 +132,4 @@ box and history is reproducible; it grows slowly as events are scraped.
 
 ## Hosting
 
-[docs/hosting.md](docs/hosting.md) describes the planned website, the automatic update job, and the data files the site reads.
+[docs/hosting.md](docs/hosting.md) describes hosting the website, the automatic update job, and the data files the site reads.

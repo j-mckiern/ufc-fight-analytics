@@ -25,6 +25,10 @@ export-site *ARGS:
 predict-card *ARGS:
     uv run ufc predict-card {{ARGS}}
 
+# Look up which saved fights are main card, prelims or early prelims
+save-sections:
+    uv run ufc save-sections
+
 # Scrape results and reconcile saved predictions
 update-results *ARGS:
     uv run ufc update-results {{ARGS}}
@@ -37,9 +41,26 @@ model-info:
 app:
     uv run streamlit run app/streamlit_app.py
 
-# Run the test suite
+# Launch the website at http://localhost:3000 with the current data
+web: web-data
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd web
+    [ -d node_modules ] || npm ci
+    export MATCHUP_URL=http://127.0.0.1:8602  # the build reads this too
+    npm run build
+    uv run python api/matchup.py 8602 &
+    trap "kill $!" EXIT
+    npm run start
+
+# Refresh the website's data (a running site picks it up on the next page load)
+web-data:
+    uv run ufc export-site --out web/.data
+
+# Run the Python and website tests
 test:
     uv run pytest
+    cd web && npm test
 
 # Execute the exploration notebook in place
 notebook:

@@ -7,7 +7,7 @@ Limits were checked in the linked official docs on 2026-12-23. Nothing has been 
 ```
 Private state repository                      Public code repository (this one)
   update.yml, run by GitHub Actions  <------    Python package, checked out by the job
-  data/  models/  site/                         web/  Next.js site (not built yet)
+  data/  models/  site/                         web/  Next.js site
         |                                              |
         | 1. commit new state                          |
         | 2. call the Vercel deploy hook               |
@@ -40,7 +40,7 @@ No data provider is chosen yet. Both recommended ones (`docs/data-sources.md`, o
 | `fighters.json` | Riskiest: every fighter's name, record and weight | Search on the server and return a few matches |
 | `matchup/fighter_features.csv` | Clearly a dataset: every fighter's statistics | Bundle with the function only |
 | `value_bets.json` | Every saved sportsbook's prices for one card | Render on the server |
-| `next_event.json`, `results.json` | Small, but still files of provider data | Render on the server |
+| `next_event.json`, `cards.json`, `results.json` | Small, but still files of provider data | Render on the server |
 | `model.json`, `manifest.json` | Our own numbers | No restriction |
 
 So nothing under `site/` goes in `public/`, no route returns a whole file, and the site offers no export button. A Next.js page also sends the browser any data passed to its client components, so pass only what is displayed. This is a cautious reading, not legal advice. Ask the chosen provider to confirm it.
@@ -82,6 +82,7 @@ The [private allowance](https://docs.github.com/en/billing/concepts/product-bill
 |---|---|
 | `v1/manifest.json` | All: export time, model version, date of the newest fight |
 | `v1/next_event.json` | Next event, with both fighters' profiles and last five fights |
+| `v1/cards.json` | Every saved card, newest first: both fighters, main card or prelims, picks, sportsbook prices and results |
 | `v1/value_bets.json` | Every saved sportsbook price, with implied probability, edge and expected value |
 | `v1/results.json` | Track record: accuracy, Brier score, every scored prediction |
 | `v1/model.json` | Model status, candidate metrics, last 20 gate decisions |
@@ -141,7 +142,7 @@ Vercel lists scrapers as [never fair use](https://vercel.com/docs/limits/fair-us
 2. Create a private repository, and copy in the contents of `deploy/state-repo/`, plus `data/` and `models/`.
 3. Merge this branch and the new data source, then add the API keys as Actions secrets.
 4. Run the workflow by hand and check the commit it makes.
-5. Once the site exists, create the Vercel project from this repository with `web/` as its root directory. Add `STATE_REPO_TOKEN`, create a deploy hook, and save it as `VERCEL_DEPLOY_HOOK`.
+5. Create the Vercel project from this repository with `web/` as its root directory. Add `STATE_REPO_TOKEN`, create a deploy hook, and save it as `VERCEL_DEPLOY_HOOK`.
 6. Uncomment the schedule in the state repository.
 
 Still to prove at the first deploy: the build step that copies `site/` and `src/ufc` into `web/`, and the function's real bundle size and cold start.
