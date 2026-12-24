@@ -11,14 +11,29 @@ const REPO = "git@github.com:j-mckiern/ufc-fight-analytics-data.git";
 // pointed at an impostor.
 const GITHUB = "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n";
 
-const key = process.env.STATE_REPO_KEY?.trim();
-if (!key) throw new Error("STATE_REPO_KEY is not set, so the private data cannot be read.");
+// Pasting can lose the key's line breaks or add quotes, so rebuild it from its parts.
+function readKey(value: string | undefined): string {
+  if (!value?.trim()) throw new Error("STATE_REPO_KEY is not set, so the private data cannot be read.");
+  if (/^["']?ssh-/.test(value.trim())) {
+    throw new Error("STATE_REPO_KEY holds the public half of the key. Paste the file without .pub.");
+  }
+  const parts = value.match(/-----BEGIN ([A-Z ]+)-----(.*?)-----END \1-----/s);
+  if (!parts) throw new Error("STATE_REPO_KEY is missing its BEGIN or END line. Paste the whole file.");
+  const body = parts[2].replace(/\\[rn]|\s/g, "").match(/.{1,70}/g) ?? [];
+  return [`-----BEGIN ${parts[1]}-----`, ...body, `-----END ${parts[1]}-----`, ""].join("\n");
+}
+
+const key = readKey(process.env.STATE_REPO_KEY);
 
 const work = await mkdtemp(path.join(tmpdir(), "state-"));
 try {
   const at = (name: string) => path.join(work, name);
-  // SSH rejects a key file without a final line break, which pasting often drops.
-  await writeFile(at("key"), key.replaceAll("\r", "") + "\n", { mode: 0o600 });
+  await writeFile(at("key"), key, { mode: 0o600 });
+  try {
+    execFileSync("ssh-keygen", ["-y", "-P", "", "-f", at("key")], { stdio: "pipe" });
+  } catch {
+    throw new Error("STATE_REPO_KEY is damaged or incomplete. Paste the whole file again.");
+  }
   await writeFile(at("known_hosts"), GITHUB);
   const ssh = `ssh -F none -i ${at("key")} -o IdentitiesOnly=yes -o BatchMode=yes ` +
     `-o StrictHostKeyChecking=yes -o UserKnownHostsFile=${at("known_hosts")}`;
