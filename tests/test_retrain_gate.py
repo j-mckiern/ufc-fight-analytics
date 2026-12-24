@@ -72,21 +72,11 @@ def test_too_few_shared_fights_keeps_current(setup):
     assert load_model_bundle(current).model_version == "old"
 
 
-def test_removed_feature_keeps_current(setup):
-    run, current, *_ = setup
-    meta = json.loads((current / "metadata.json").read_text())
-    meta["prep_params"]["feature_cols"][0] = "feature_that_was_removed"
-    (current / "metadata.json").write_text(json.dumps(meta))
-    outcome = run()
-    assert not outcome["promoted"]
-    assert "feature_that_was_removed" in outcome["reason"]
-
-
 def test_window_starts_at_the_later_cutoff(setup):
     _, current, _, data, raw = setup
     old, new = load_model_bundle(current), load_model_bundle(current)
     old.params.cutoff, new.params.cutoff = "2020-01-01", "2023-01-01"
-    result = retrain.compare_models(old, new, data, raw, min_fights=1)
+    result = retrain.compare_models(old, new, data, min_fights=1)
     assert result["since"] == "2023-01-01"
     assert result["fights"] == 3  # ft5, ft8, ft9; the DQ and the draw are excluded
 
@@ -95,7 +85,7 @@ def test_gate_scoring_matches_training_metrics(setup):
     """Rebuilding features for the gate gives the numbers training reported."""
     _, current, _, data, raw = setup
     bundle = load_model_bundle(current)
-    result = retrain.compare_models(bundle, bundle, data, raw, min_fights=1)
+    result = retrain.compare_models(bundle, bundle, data, min_fights=1)
     trained = bundle.metadata["metrics"][bundle.metadata["model_name"]]
     assert result["fights"] == len(data.test)
     assert result["new"]["log_loss"] == pytest.approx(trained["log_loss"])

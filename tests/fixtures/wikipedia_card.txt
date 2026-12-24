@@ -1,0 +1,101 @@
+==Fight card==
+{{MMAevent}}
+{{MMAevent card|Fight card (Paramount+)}}
+{{MMAevent bout
+|Flyweight
+|[[Joshua Van]] (c)
+|vs.
+|[[Manel Kape]]
+|
+|
+|
+|For the [[UFC Flyweight Championship]].
+}}
+{{MMAevent bout
+|Welterweight
+|[[Carlos Prates]]
+|vs.
+|[[Michael Morales (fighter)|Michael Morales]]
+|
+|
+|
+|For the interim [[UFC Welterweight Championship]].
+}}
+{{MMAevent bout
+|Lightweight
+|Lance Gibson Jr.
+|vs.
+|[[Michael Johnson (fighter)|Michael Johnson]]
+|
+|
+|
+|
+}}
+{{MMAevent bout
+|Heavyweight
+|[[Tanner Boser]]
+|vs.
+|José Montanha
+|
+|
+|
+|
+}}
+{{MMAevent bout
+|Middleweight
+|[[Marc-André Barriault]]
+|vs.
+|Tresean Gore
+|
+|
+|
+|
+}}
+{{MMAevent bout
+|Heavyweight
+|[[Gable Steveson]]
+|vs.
+|Terrance Chatman
+|
+|
+|
+|
+}}
+{{MMAevent bout
+|Bantamweight
+|Serhiy Sidey
+|vs.
+|Louis Lee Scott
+|
+|
+|
+|
+}}
+{{MMAevent bout
+|Welterweight
+|Cameron Nelson
+|vs.
+|Sean Clancy Jr.
+|
+|
+|
+|
+}}
+{{MMAevent bout
+|Middleweight
+|Julien Leblanc
+|vs.
+|Vlasto Čepo
+|
+|
+|
+|
+}}
+{{MMAevent end|notes=yes}}
+<ref>{{Cite web|url=https://www.ufc.com/event/ufc-336|title=UFC 336: Van vs. Kape|publisher=Ultimate Fighting Championship|access-date=October 24, 2026}}</ref>
+
+==Announced bouts==
+* Heavyweight bout: RJ Harris vs. [[Javad Mahjoub]]<ref>{{Cite web|url=https://mmajunkie.usatoday.com/story/sports/ufc/2026/11/27/ufc-336-rj-harris-vs-javad-mahjoub-toronto/92978666007/|title=UFC 336 adds heavyweight clash to Toronto fight card|publisher=mmajunkie.usatoday.com|author=Nolan King|date=November 27, 2026|access-date=November 28, 2026}}</ref>
+* Women's Strawweight bout: Alice Ardelean vs. Delphine Benouaich<ref>{{Cite web|url=https://cagesidepress.com/2026/12/09/alice-ardelean-delphine-benouaich-ufc-336/|title=Alice Ardelean vs. Delphine Benouaich added to UFC 336 in Toronto|publisher=cagesidepress.com|author=Jay Anderson|date=December 9, 2026|access-date=December 11, 2026}}</ref>
+
+==See also==

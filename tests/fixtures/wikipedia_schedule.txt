@@ -1,0 +1,40 @@
+==Scheduled events==
+{| id="Scheduled events" class="sortable wikitable succession-box" style="font-size:90%; "
+! scope="col" | Event
+! scope="col" | Date
+! scope="col" | Venue
+! scope="col" | Location 
+! scope="col" | Ref.
+|-
+|UFC Fight Night
+|{{dts|2027}}
+|[[Almaty Arena]]
+|[[Almaty]], Kazakhstan
+|<ref>x</ref>
+|-
+|[[UFC Fight Night 303]]
+|{{dts|2027|Mar|28}}<!-- The date refers to the place where the event takes place, not when it will be broadcasted in North America. This will be on March 28 morning at 8am prelims and 11am main card in Japan-->
+|[[IG Arena]]
+|[[Nagoya]], Japan
+|<ref>x</ref>
+|-
+|UFC 338
+|{{dts|2027|Mar|13}}
+|[[Honda Center]]
+|[[Anaheim, California]], U.S.
+|<ref>x</ref>
+|-
+|UFC Fight Night 301
+|{{dts|2027|Mar|6}}
+|rowspan=2|[[UFC Apex|Meta Apex]]
+|rowspan=2|[[Las Vegas, Nevada]], U.S.
+|<ref>x</ref>
+|-
+|[[UFC 337|UFC 337: Strickland vs. Imavov 2]]
+|{{dts|2027|Feb|20}}
+|[[Kia Center]]
+|[[Orlando, Florida]], U.S.
+|<ref>x</ref>
+|}
+
+==Past events==

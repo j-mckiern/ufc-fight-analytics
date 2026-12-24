@@ -1,27 +1,34 @@
-"""Incremental scraping into the single evolving data/raw directory.
+"""Bring data/raw up to date from the results source.
 
-scrape_new() only fetches event pages it hasn't seen (tracked in events.csv),
-only fetches fight details missing from fight_stats.csv, and refreshes the
-profile of every fighter who appears in newly scraped fights (upsert), so
-records and career stats stay current. Safe to re-run any time; failures
-leave the event unmarked so the next run retries it.
+scrape_new() adds the events that events.csv does not list yet: their fights and
+stat rows, plus profiles for fighters we have not seen. An event with a problem
+(a result not published yet, a fighter who cannot be matched) is reported, not
+written and not marked done, so a later run retries it. Safe to re-run any time.
 """
 
 import csv
 import logging
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
+
 from ufc import config
-from ufc.scraping.events import scrape_event_fights, scrape_events_list
-from ufc.scraping.fight_details import scrape_fight_detail
-from ufc.scraping.fighters import scrape_fighter, upsert_fighters
+from ufc.scraping.fighter_match import FighterMatcher, division_for_weights, load_aliases
+from ufc.scraping.fighters import FIGHTER_FIELDS
 from ufc.scraping.http import make_session
+from ufc.scraping.open_dataset import OpenDatasetResults
+from ufc.scraping.sources import ResultsSource
 
 logger = logging.getLogger(__name__)
 
-MAX_WORKERS = 8
+RESULTS_SOURCE: ResultsSource = OpenDatasetResults()
+
+# The UFC rarely goes three weeks without an event, so a longer gap suggests
+# that the source has stopped updating.
+STALE_AFTER_DAYS = 21
+
+PROFILE_FIELDS = ["nickname", "height_in", "weight_lb", "reach_in", "stance", "dob"]
 
 EVENTS_FIELDS = ["event_id", "name", "date"]
 FIGHTS_FIELDS = ["fight_id", "event_date", "weight_class", "method", "round"]
@@ -80,121 +87,157 @@ def missing_fighter_ids(raw_dir: Path) -> set[str]:
     )
 
 
+def _age_on(dob: str, today: date) -> int:
+    born = date.fromisoformat(dob)
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def update_profiles(
+    fighters_path: Path, profiles: list[dict], needed: set[str], today: date
+) -> tuple[int, int]:
+    """Add missing fighters and fill gaps in known ones. Returns (added, filled).
+
+    ``needed`` are the ids that must have a row. Stored values are never
+    overwritten: the source has no win/loss records or career averages.
+    """
+    existing = (
+        pd.read_csv(fighters_path, dtype={"fighter_id": str})
+        if fighters_path.exists() else pd.DataFrame(columns=FIGHTER_FIELDS)
+    )
+    known = existing.reindex(columns=FIGHTER_FIELDS).astype(object)
+    known = known.where(known.notna(), None)
+    rows = {row["fighter_id"]: row for row in known.to_dict("records")}
+    stored = set(rows)
+
+    added = filled = 0
+    for profile in profiles:
+        fid = profile["fighter_id"]
+        row = rows.get(fid)
+        if row is None:
+            if fid not in needed:
+                continue
+            row = rows[fid] = {
+                **dict.fromkeys(FIGHTER_FIELDS), "fighter_id": fid, "name": profile["name"],
+            }
+            added += 1
+        changed = False
+        for field in PROFILE_FIELDS:
+            if row[field] is None and profile[field] is not None:
+                row[field] = profile[field]
+                changed = True
+                if field == "dob":
+                    row["age"] = _age_on(profile[field], today)
+        filled += changed and fid in stored
+
+    if added or filled:
+        tmp = fighters_path.with_suffix(".csv.tmp")
+        pd.DataFrame(rows.values(), columns=FIGHTER_FIELDS).to_csv(tmp, index=False)
+        tmp.replace(fighters_path)
+    return added, filled
+
+
+def _resolve_event(event: dict, matcher: FighterMatcher, weights: dict) -> tuple[list, list]:
+    """Turn a source event into (fight rows, stat rows). Raises ValueError."""
+    fight_rows, stat_rows = [], []
+    for fight in event["fights"]:
+        ids = []
+        for corner in fight["corners"]:
+            match = matcher.match(corner["name"], fight["weight_class"])
+            if match.fighter_id is None:
+                hint = f", maybe {match.similar_to}" if match.similar_to else ""
+                raise ValueError(
+                    f"{match.reason} fighter '{corner['name']}' ({fight['weight_class']})"
+                    f"{hint}; add a row to fighter_aliases.csv"
+                )
+            ids.append(match.fighter_id)
+        if ids[0] == ids[1]:
+            raise ValueError(f"both corners of {fight['bout']} matched the same fighter")
+
+        weight_class = fight["weight_class"] or division_for_weights(
+            [weights.get(fid) for fid in ids]
+        )
+        if weight_class is None:
+            raise ValueError(f"no weight class for {fight['bout']}")
+        fight_rows.append({**fight, "weight_class": weight_class, "event_date": event["date"]})
+        stat_rows += [
+            {**corner, "fight_id": fight["fight_id"], "fighter_id": fid}
+            for fid, corner in zip(ids, fight["corners"], strict=True)
+        ]
+    return fight_rows, stat_rows
+
+
 def scrape_new(raw_dir: Path | None = None, progress=print) -> dict:
-    """Incrementally scrape new events, fights, stats, and fighter profiles."""
+    """Add new completed events to data/raw. Raises SourceError if none can be read."""
     raw_dir = raw_dir if raw_dir is not None else config.RAW_DIR
     raw_dir.mkdir(parents=True, exist_ok=True)
     events_path = raw_dir / "events.csv"
     fights_path = raw_dir / "fights.csv"
     stats_path = raw_dir / "fight_stats.csv"
     fighters_path = raw_dir / "fighters.csv"
+    today = date.today()
 
-    session = make_session()
-
-    progress("Fetching completed events list...")
-    all_events = scrape_events_list(session)
-    today = date.today().isoformat()
-    completed = [e for e in all_events if e["date"] < today]
-
-    if not events_path.exists():
-        _backfill_events(events_path, completed, fights_path)
+    progress(f"Fetching results from {RESULTS_SOURCE.name}...")
     done_ids = load_existing_ids(events_path, "event_id")
-    new_events = [e for e in completed if e["event_id"] not in done_ids]
-    progress(f"{len(new_events)} new events to scrape "
-             f"({len(completed)} completed total).")
+    results = RESULTS_SOURCE.fetch(make_session(), done_ids)
+    if not events_path.exists():
+        _backfill_events(events_path, results.events, fights_path)
+        done_ids = load_existing_ids(events_path, "event_id")
+    new_events = sorted(
+        (e for e in results.events
+         if e["event_id"] not in done_ids and e["date"] < today.isoformat()),
+        key=lambda e: e["date"],
+    )
+    progress(f"{len(new_events)} new events.")
 
-    # -- event pages -> fight rows ------------------------------------------
-    event_fights: dict[str, list[dict]] = {}
-    failed_events: set[str] = set()
-    if new_events:
-        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-            futures = {
-                pool.submit(scrape_event_fights, e["url"], e["date"], session): e
-                for e in new_events
-            }
-            for i, future in enumerate(as_completed(futures), 1):
-                event = futures[future]
-                progress(f"\r  event page {i}/{len(new_events)}", end="", flush=True)
-                try:
-                    event_fights[event["event_id"]] = future.result()
-                except Exception as exc:
-                    logger.error("Event %s failed: %s", event["url"], exc)
-                    failed_events.add(event["event_id"])
-        progress("")
+    known_fighters: list[dict] = []
+    if fighters_path.exists():
+        with open(fighters_path, newline="") as f:
+            known_fighters = list(csv.DictReader(f))
+    matcher = FighterMatcher(
+        known_fighters + results.profiles, load_aliases(raw_dir.parent / "fighter_aliases.csv")
+    )
+    weights = {
+        p["fighter_id"]: p["weight_lb"]
+        for p in results.profiles + known_fighters if p["weight_lb"]
+    }
 
-    all_new_fights = [f for fights in event_fights.values() for f in fights]
     existing_fight_ids = load_existing_ids(fights_path, "fight_id")
-    fight_rows = [f for f in all_new_fights if f["fight_id"] not in existing_fight_ids]
-    _append_rows(fights_path, FIGHTS_FIELDS, fight_rows)
-
-    # -- fight detail pages -> stat rows ------------------------------------
     existing_stat_ids = load_existing_ids(stats_path, "fight_id")
-    to_detail = [f for f in all_new_fights if f["fight_id"] not in existing_stat_ids]
-    stat_rows: list[dict] = []
-    failed_fights: set[str] = set()
-    if to_detail:
-        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-            futures = {
-                pool.submit(scrape_fight_detail, f["fight_url"], session): f
-                for f in to_detail
-            }
-            for i, future in enumerate(as_completed(futures), 1):
-                fight = futures[future]
-                progress(f"\r  fight page {i}/{len(to_detail)}", end="", flush=True)
-                try:
-                    rows = future.result()
-                except Exception as exc:
-                    logger.error("Fight %s failed: %s", fight["fight_id"], exc)
-                    rows = []
-                if rows:
-                    stat_rows.extend(rows)
-                else:
-                    failed_fights.add(fight["fight_id"])
-        progress("")
-    _append_rows(stats_path, STATS_FIELDS, stat_rows)
-
-    # -- mark fully scraped events done --------------------------------------
-    done_events = []
+    done_events, fight_rows, stat_rows, problems = [], [], [], []
     for event in new_events:
-        if event["event_id"] in failed_events:
+        try:
+            if event["problem"]:
+                raise ValueError(event["problem"])
+            fights, stats = _resolve_event(event, matcher, weights)
+        except ValueError as exc:
+            problems.append(f"{event['date']} {event['name']}: {exc}")
             continue
-        fights = event_fights.get(event["event_id"], [])
-        if any(f["fight_id"] in failed_fights for f in fights):
-            continue
+        fight_rows += [f for f in fights if f["fight_id"] not in existing_fight_ids]
+        stat_rows += [s for s in stats if s["fight_id"] not in existing_stat_ids]
         done_events.append(event)
+
+    # events.csv goes last: if a write fails before it, the next run retries.
+    needed = {s["fighter_id"] for s in stat_rows} | missing_fighter_ids(raw_dir)
+    added, filled = update_profiles(fighters_path, results.profiles, needed, today)
+    _append_rows(fights_path, FIGHTS_FIELDS, fight_rows)
+    _append_rows(stats_path, STATS_FIELDS, stat_rows)
     _append_rows(events_path, EVENTS_FIELDS, done_events)
 
-    # -- refresh profiles for fighters in new fights + any missing ----------
-    to_refresh = {row["fighter_id"] for row in stat_rows} | missing_fighter_ids(raw_dir)
-    fighter_records: list[dict] = []
-    failed_fighters: set[str] = set()
-    if to_refresh:
-        progress(f"Refreshing {len(to_refresh)} fighter profiles...")
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            futures = {
-                pool.submit(scrape_fighter, fid, session): fid for fid in to_refresh
-            }
-            for i, future in enumerate(as_completed(futures), 1):
-                fid = futures[future]
-                progress(f"\r  fighter {i}/{len(to_refresh)}", end="", flush=True)
-                record = future.result()
-                if record:
-                    fighter_records.append(record)
-                else:
-                    failed_fighters.add(fid)
-        progress("")
-        upsert_fighters(fighter_records, fighters_path)
+    for problem in problems:
+        progress(f"WARNING: skipped {problem}")
+    latest = _max_fight_date(fights_path)
+    if latest and (today - date.fromisoformat(latest)).days > STALE_AFTER_DAYS:
+        progress(f"WARNING: the newest stored fight is from {latest}. "
+                 "The results source may have stopped updating.")
 
-    still_missing = missing_fighter_ids(raw_dir)
     summary = {
         "new_events": len(done_events),
-        "failed_events": len(failed_events),
+        "failed_events": len(problems),
         "new_fights": len(fight_rows),
         "new_stat_rows": len(stat_rows),
-        "failed_fights": len(failed_fights),
-        "fighters_refreshed": len(fighter_records),
-        "failed_fighters": len(failed_fighters),
-        "fighters_missing_profile": len(still_missing),
+        "fighters_added": added,
+        "fighters_filled": filled,
+        "fighters_missing_profile": len(missing_fighter_ids(raw_dir)),
     }
     progress(f"Done: {summary}")
     return summary

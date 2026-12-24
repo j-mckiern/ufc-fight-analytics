@@ -6,6 +6,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from ufc.scraping.http import BASE_URL, get_soup
+from ufc.scraping.sources import SourceFormatError
 
 EVENTS_COMPLETED_URL = f"{BASE_URL}/statistics/events/completed?page=all"
 
@@ -34,6 +35,10 @@ def parse_events_list(soup: BeautifulSoup) -> list[dict]:
     so callers must filter by date before treating entries as completed.
     """
     table = soup.find("table", class_="b-statistics__table-events")
+    if table is None:
+        raise SourceFormatError(
+            "The ufcstats.com page has no events table. Its layout may have changed."
+        )
     events = []
     for row in table.find_all("tr", class_="b-statistics__table-row"):
         link = row.find("a", class_="b-link")

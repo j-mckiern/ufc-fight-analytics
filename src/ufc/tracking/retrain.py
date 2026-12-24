@@ -17,19 +17,13 @@ from ufc import config
 from ufc.features.build import (
     TrainingData,
     build_training_data,
-    load_raw,
     save_prepared,
 )
-from ufc.features.cleaning import clean_fight_data
-from ufc.features.encode import collapse_rare_weight_classes
-from ufc.features.history import compute_fighter_history
-from ufc.features.matchups import assign_ab, build_matchups, merge_matchup_features
 from ufc.modeling.registry import ModelBundle, load_model_bundle
 from ufc.modeling.train import archive_current, train_and_save
 
 MIN_GATE_FIGHTS = 100
 RETRAIN_LOG = "retrain_log.jsonl"
-ONE_HOT_PREFIXES = ("stance_", "weight_class_")
 
 
 class NotComparableError(Exception):
@@ -43,29 +37,9 @@ def load_retrain_log(models_dir: Path | None = None) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line]
 
 
-def _raw_dataset(raw_dir: Path, seed: int) -> pd.DataFrame:
-    """Every fight's features before imputation and encoding."""
-    fighters, fights, fight_stats = load_raw(raw_dir)
-    fights, fight_stats = clean_fight_data(fights, fight_stats)
-    matchups = assign_ab(build_matchups(fight_stats, fights), seed=seed)
-    return merge_matchup_features(
-        matchups, fighters, compute_fighter_history(fight_stats, fights)
-    )
-
-
 def _score(bundle: ModelBundle, fights: pd.DataFrame) -> dict:
     """Score a model on raw fight rows, using its own fitted preprocessing."""
-    params = bundle.params
-    X = collapse_rare_weight_classes(
-        params.impute.transform(fights), params.kept_weight_classes)
-    X = pd.get_dummies(X, columns=["stance_a", "stance_b", "weight_class"], dtype=int)
-    missing = [c for c in params.feature_cols
-               if c not in X.columns and not c.startswith(ONE_HOT_PREFIXES)]
-    if missing:
-        raise NotComparableError(
-            f"model {bundle.model_version} needs features the code no longer "
-            f"builds: {', '.join(missing[:5])}")
-    X = X.reindex(columns=params.feature_cols, fill_value=0)
+    X = bundle.params.transform(fights)
     prob = bundle.pipeline.predict_proba(X)[:, 1]
     y = fights["target"]
     return {
@@ -79,7 +53,6 @@ def compare_models(
     old: ModelBundle,
     new: ModelBundle,
     data: TrainingData,
-    raw_dir: Path,
     min_fights: int = MIN_GATE_FIGHTS,
 ) -> dict:
     """Score both models on fights on or after the later of their two cutoffs.
@@ -88,7 +61,8 @@ def compare_models(
     Raises NotComparableError when there is no fair comparison.
     """
     start = max(pd.Timestamp(old.params.cutoff), pd.Timestamp(new.params.cutoff))
-    fights = _raw_dataset(raw_dir, data.params.seed)
+    # transform() adds the feature columns, so start from the inputs alone.
+    fights = data.dataset[data.dataset.columns.difference(data.params.feature_cols)]
     fights = fights[fights["event_date"] >= start]
     if len(fights) < min_fights:
         raise NotComparableError(
@@ -129,8 +103,7 @@ def approve_and_retrain(
         else:
             try:
                 comparison = compare_models(
-                    old, load_model_bundle(candidate), data,
-                    raw_dir if raw_dir is not None else config.RAW_DIR, min_fights)
+                    old, load_model_bundle(candidate), data, min_fights)
             except NotComparableError as exc:
                 promoted, reason = False, f"Kept the current model: {exc}."
             else:

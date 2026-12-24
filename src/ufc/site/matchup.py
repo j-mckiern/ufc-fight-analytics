@@ -59,7 +59,7 @@ def weight_classes(bundle: ModelBundle) -> list[str]:
     """Every class the model has data for, including rare ones it groups together."""
     params = bundle.params
     known = set(params.kept_weight_classes) | {"Other"}
-    return sorted(known.union(*params.impute.phys_wc_medians.values()))
+    return sorted(known.union(*params.class_medians.values()))
 
 
 def shared_weight_class(bundle: ModelBundle, recent_fights: dict, *ids: str) -> str | None:

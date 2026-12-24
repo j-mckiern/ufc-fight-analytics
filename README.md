@@ -88,7 +88,7 @@ separately in `data/predictions.csv` (see the Review & Retrain page).
 ufc-fight-analytics/
 ├── src/ufc/                 # Installable package (all pipeline logic)
 │   ├── config.py            # Paths + modeling constants
-│   ├── scraping/            # Incremental ufcstats.com scrapers (+ upcoming cards)
+│   ├── scraping/            # Data sources: results, upcoming cards, odds
 │   ├── features/            # Cleaning, pre-fight history + Elo, feature transform
 │   ├── modeling/            # Training, evaluation, model bundles, prediction
 │   ├── tracking/            # Predictions store, result reconciliation, retrain
@@ -171,7 +171,7 @@ retrain with the commands above, then run `just web-data` to refresh it.
 2. **Fight Card** — select the next event; note the debut-fighter warning rows;
    click *Save predictions*.
 3. **Value Bets** — pick the next event and a sportsbook; the model's win
-   probabilities are compared against that book's live odds (from fightodds.io)
+   probabilities are compared against that book's live odds (from The Odds API)
    to flag fights where the price offers positive expected value.
 4. **Model** — check the current model, metrics, and training date.
 5. **Review & Retrain** — after the event happens, click *Fetch results*,
@@ -185,8 +185,7 @@ Every step has a headless equivalent: `just scrape`, `just train`,
 - **Python 3.14** with uv for dependency management
 - **scikit-learn** for model training
 - **pandas / numpy** for data processing
-- **BeautifulSoup + requests** for scraping (handles ufcstats.com's
-  proof-of-work anti-bot gate)
+- **requests** for fetching data; BeautifulSoup for the older ufcstats.com parsers
 - **Next.js** for the website, **Streamlit** for the original UI
 - **pytest** for tests, **just** for task running
 
@@ -196,3 +195,20 @@ box and history is reproducible; it grows slowly as events are scraped.
 ## Hosting
 
 [docs/hosting.md](docs/hosting.md) describes hosting the website, the automatic update job, and the data files the site reads.
+
+## Data sources
+
+| Data | Source | Account |
+|---|---|---|
+| Results, fight stats, fighter details | [Greco1899/scrape_ufc_stats](https://github.com/Greco1899/scrape_ufc_stats) (GPL-3.0) | None |
+| Upcoming cards | [Wikipedia](https://en.wikipedia.org/wiki/List_of_UFC_events) (CC BY-SA 4.0) | None |
+| Betting odds | [The Odds API](https://the-odds-api.com/) | Free key |
+
+For odds, get a free key and put it in `.env` as `ODDS_API_KEY` (see Quickstart). Each refresh of an event's
+odds uses 1 of the 500 free monthly credits.
+
+If a fighter cannot be matched safely, the update skips that event and prints a
+warning naming them. Add a row to `data/fighter_aliases.csv` and run it again.
+
+ufcstats.com now blocks automated access, so it is no longer contacted. How the
+sources were chosen: [docs/data-sources.md](docs/data-sources.md).
