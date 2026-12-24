@@ -115,7 +115,7 @@ If the deploy key is removed, builds fail and the last good site stays up. Creat
 
 - **A run fails:** GitHub [notifies the schedule's author](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs). Turn on Actions failure emails in your notification settings.
 - **The source quietly stops updating:** the export fails once the newest fight is over 45 days old. That allows for the year-end break.
-- **Runs stop altogether:** no email is sent, so the site should show a warning when `generated_at` is over 8 days old.
+- **Runs stop altogether:** no email is sent, so the site shows a notice once `generated_at` is over 8 days old.
 - **Gap:** `ufc update-results` succeeds even if some events could not be fetched. They are retried next run, but nothing alerts on it.
 
 ## Cost

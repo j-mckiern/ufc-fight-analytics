@@ -3,6 +3,8 @@ import { Barlow, Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { SiteNav } from "../components/site-nav.tsx";
+import { freshness } from "../lib/cards.ts";
+import { loadUpdatedAt } from "../lib/data.ts";
 import "./globals.css";
 
 const body = Barlow({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-body" });
@@ -17,7 +19,8 @@ export const metadata: Metadata = {
   description: "UFC fight picks, value bets and matchups from a prediction model.",
 };
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+  const updated = freshness(await loadUpdatedAt());
   return (
     <html lang="en" className={`${body.variable} ${display.variable}`}>
       <body>
@@ -25,12 +28,20 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Link href="/" className="logo display">Fight Analytics</Link>
           <Suspense><SiteNav /></Suspense>
         </header>
+        {updated.old && (
+          <p className="old-data">
+            <span className="wrap">Last updated {updated.date}. Picks and odds may be out of date.</span>
+          </p>
+        )}
         <main>{children}</main>
         <footer className="site-footer">
-          <p className="wrap small muted">
-            For information and entertainment only. Not betting advice. Predictions can be wrong.
-            Not affiliated with the UFC. 21+ where required.
-          </p>
+          <div className="wrap small muted">
+            <p>
+              For information and entertainment only. Not betting advice. Predictions can be wrong.
+              Not affiliated with the UFC. 21+ where required.
+            </p>
+            <p>Updated {updated.date}</p>
+          </div>
         </footer>
       </body>
     </html>

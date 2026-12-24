@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chooseCard, upcomingMenu, yearMenu } from "./cards.ts";
+import { chooseCard, freshness, upcomingMenu, yearMenu } from "./cards.ts";
 import type { Card } from "./types.ts";
 
 const cards: Card[] = [
@@ -28,4 +28,16 @@ test("empty groups are left out", () => {
 
 test("results are grouped by year, newest first", () => {
   assert.deepEqual(yearMenu(cards).map((g) => [g.label, g.cards.length]), [["2027", 3], ["2026", 4], ["2025", 1]]);
+});
+
+test("the update date is the day in US Eastern time", () => {
+  assert.equal(freshness("2026-12-24T03:42:26+00:00").date, "23 December 2026");
+  assert.equal(freshness("2026-12-25T14:20:00+00:00").date, "25 December 2026");
+});
+
+test("data is old only after 8 days", () => {
+  const old = (now: string) => freshness("2026-12-01T14:00:00+00:00", new Date(now)).old;
+  assert.equal(old("2026-12-05T14:00:00Z"), false);
+  assert.equal(old("2026-12-09T13:59:00Z"), false);
+  assert.equal(old("2026-12-09T14:01:00Z"), true);
 });

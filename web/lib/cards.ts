@@ -41,6 +41,18 @@ const MONTHS = [
   "August", "September", "October", "November", "December",
 ];
 
+/** The update job runs twice a week, so data older than this means it has stopped. */
+const MAX_AGE_DAYS = 8;
+
+/** The day the data was last updated, in US Eastern time, and whether that is too long ago. */
+export function freshness(updatedAt: string, now = new Date()): { date: string; old: boolean } {
+  const updated = new Date(updatedAt);
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(updated);
+  return { date: formatDate(day), old: now.getTime() - updated.getTime() > MAX_AGE_DAYS * 86_400_000 };
+}
+
 /** "11 July 2026". Not toLocaleDateString, which slows down page load on phones. */
 export function formatDate(iso: string, style: "long" | "month" = "long"): string {
   const [year, month, day] = iso.split("-").map(Number);

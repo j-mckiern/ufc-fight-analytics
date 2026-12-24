@@ -52,6 +52,10 @@ h3 { font-size: 19px; font-weight: 700; }
 /* Keeps the footer at the bottom of short pages. */
 main { min-height: calc(100vh - 118px); }
 .site-footer { border-top: 1px solid var(--line); padding-block: 20px; }
+.site-footer > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; }
+.site-footer p { margin: 0; }
+.old-data { margin: 0; padding-block: 10px; background: var(--tile-head); font-weight: 600; }
+.old-data > span { display: block; }
 
 /* Long event names are cut short instead of widening the page. */
 label:has(> select) { min-width: 0; max-width: 100%; }

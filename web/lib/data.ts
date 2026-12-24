@@ -11,6 +11,7 @@ async function read<T>(name: string): Promise<T> {
 }
 
 export const loadCards = async () => (await read<{ cards: Card[] }>("cards")).cards;
+export const loadUpdatedAt = async () => (await read<{ generated_at: string }>("manifest")).generated_at;
 export const loadModel = () => read<ModelStatus>("model");
 export const loadFighters = async () => (await read<{ fighters: FighterRef[] }>("fighters")).fighters;
 
