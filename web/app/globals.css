@@ -49,6 +49,14 @@ h3 { font-size: 19px; font-weight: 700; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 20px; }
 .panel { background: var(--surface); padding: 18px 20px; min-width: 0; }
 
+/* Keeps the footer at the bottom of short pages. */
+main { min-height: calc(100vh - 118px); }
+.site-footer { border-top: 1px solid var(--line); padding-block: 20px; }
+
+/* Long event names are cut short instead of widening the page. */
+label:has(> select) { min-width: 0; max-width: 100%; }
+select { max-width: 100%; text-overflow: ellipsis; }
+
 /* Header */
 .site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 40px; }
 .logo { display: flex; align-items: center; gap: 11px; min-height: 56px; font-size: 26px; font-weight: 800; }
