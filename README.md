@@ -1,8 +1,11 @@
 # UFC Fight Analytics
 
-Predict UFC fight outcomes using historical fighter stats and machine learning —
-with a Streamlit UI and an automated review-and-retrain loop that tracks how the
-model performs against real events.
+Predict UFC fight outcomes using historical fighter stats and machine learning.
+
+**Live site: [fight-analytics-picks.vercel.app](https://fight-analytics-picks.vercel.app)**
+
+Twice a week, a scheduled job fetches new results, scores past picks, retrains if
+there are new fights, predicts the upcoming cards and republishes the site.
 
 ## Results
 
@@ -66,9 +69,11 @@ separately in `data/predictions.csv` (see the Review & Retrain page).
 
 ### Known limitations
 
-- About 4 in 5 fighters have no stored date of birth. For them it is estimated
-  from the whole-year age scraped on 18 March 2026, which is accurate to within
-  six months. Ages are then computed as of each fight.
+- About 1 in 20 fighters in the live data have no known date of birth (more in
+  the copy committed here, until `just scrape` runs). Where only an age was
+  stored, it is estimated
+  from the whole-year age scraped on 18 March 2026, accurate to within six
+  months. Ages are then computed as of each fight.
 - Height, reach and stance come from the current profile. They rarely change,
   but they are often missing for fighters with short UFC careers. Gaps are
   filled with the weight class's median.
@@ -190,12 +195,14 @@ Every step has a headless equivalent: `just scrape`, `just train`,
 - **Next.js** for the website, **Streamlit** for the original UI
 - **pytest** for tests, **just** for task running
 
-Note: `data/raw/*.csv` (~2 MB) is committed so the project works out of the
-box and history is reproducible; it grows slowly as events are scraped.
+Note: the data, predictions and model committed here are a frozen copy, so the
+project works out of the box. The live site's current data is kept in a private
+repository. `just scrape` brings a local copy up to date.
 
 ## Hosting
 
-[docs/hosting.md](docs/hosting.md) describes hosting the website, the automatic update job, and the data files the site reads.
+The website runs on Vercel and the update job on GitHub Actions. [docs/hosting.md](docs/hosting.md)
+describes both, and the data files the site reads.
 
 ## Data sources
 

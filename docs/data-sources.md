@@ -1,6 +1,6 @@
 # Data source comparison
 
-Checked 2026-12-23 against each provider's own pages. The first two sources in the table below are built in and tested on real data. The Odds API is built from its documentation but has not been tried with a real key.
+Checked 2026-12-23 against each provider's own pages. All three sources in the table below are in use.
 
 ## Recommendation
 
@@ -23,7 +23,7 @@ Compared on 2026-12-23 with `data/raw/` in the main checkout (through 2026-10-03
 - 14 fights from 1994 to 2001 have a different weight class.
 - It adds 10 events: the 9 since 2026-10-03, and UFC 1 from 1993.
 - It fills in birth dates: 2,608 of our 2,750 fighters would have one, up from 534. Where we already had a date, 518 of 527 agree. Ours are kept.
-- It has no career averages or win/loss records, so new fighters have none and stored ones no longer update. The model on the leakage-fix branch does not use them.
+- It has no career averages or win/loss records, so new fighters have none and stored ones no longer update. The model does not use them.
 
 ### Risks
 
