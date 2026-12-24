@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from ufc.tracking.reconcile import accuracy_summary, reconcile
-from ufc.tracking.store import append_predictions, load_predictions, save_predictions
+from ufc.tracking.store import load_predictions, save_card, save_predictions
 
 EVENT = {"event_id": "ev2025", "name": "UFC Test Night", "date": "2025-01-02"}
 
@@ -38,8 +38,8 @@ def store_path(tmp_path):
 
 
 def test_append_and_load_roundtrip(store_path):
-    added = append_predictions(_card_results(), EVENT, store_path)
-    assert added == 3
+    added = save_card(_card_results(), EVENT, store_path)
+    assert added == {"added": 3, "updated": 0, "removed": 0}
     df = load_predictions(store_path)
     assert len(df) == 3
     assert set(df["status"]) == {"pending", "skipped_debut"}
@@ -48,19 +48,19 @@ def test_append_and_load_roundtrip(store_path):
 
 
 def test_append_is_idempotent_per_pair(store_path):
-    append_predictions(_card_results(), EVENT, store_path)
-    added = append_predictions(_card_results(), EVENT, store_path)
-    assert added == 0
+    save_card(_card_results(), EVENT, store_path)
+    added = save_card(_card_results(), EVENT, store_path)
+    assert not any(added.values())
     # same pair with sides swapped is still a duplicate
     swapped = _card_results()[0].copy()
     swapped["fighter_a_id"], swapped["fighter_b_id"] = (
         swapped["fighter_b_id"], swapped["fighter_a_id"],
     )
-    assert append_predictions([swapped], EVENT, store_path) == 0
+    assert not any(save_card([swapped], EVENT, store_path).values())
 
 
 def test_reconcile_unordered_pair_and_accuracy(store_path, raw_dir):
-    append_predictions(_card_results(), EVENT, store_path)
+    save_card(_card_results(), EVENT, store_path)
     df = load_predictions(store_path)
 
     df, matched = reconcile(df, raw_dir)
@@ -88,7 +88,7 @@ def test_reconcile_unordered_pair_and_accuracy(store_path, raw_dir):
 
 
 def test_reconcile_is_idempotent(store_path, raw_dir):
-    append_predictions(_card_results(), EVENT, store_path)
+    save_card(_card_results(), EVENT, store_path)
     df = load_predictions(store_path)
     df, m1 = reconcile(df, raw_dir)
     save_predictions(df, store_path)
@@ -108,7 +108,7 @@ def test_reconcile_draw_is_no_result(store_path, raw_dir):
         "weight_class": "Catch Weight", "prob_a": 0.6,
         "predicted_winner_id": "f1",
     }]
-    append_predictions(bout, draw_event, store_path)
+    save_card(bout, draw_event, store_path)
     df, matched = reconcile(load_predictions(store_path), raw_dir)
     assert matched == 1
     row = df.iloc[0]
@@ -126,7 +126,54 @@ def test_no_match_outside_date_window(store_path, raw_dir):
         "weight_class": "Lightweight", "prob_a": 0.3,
         "predicted_winner_id": "f1",
     }]
-    append_predictions(bout, far_event, store_path)
+    save_card(bout, far_event, store_path)
     df, matched = reconcile(load_predictions(store_path), raw_dir)
     assert matched == 0
     assert (df["status"] == "pending").all()
+
+
+def _saved(path):
+    return load_predictions(path).set_index("fighter_a_id").to_dict("index")
+
+
+def test_picks_refresh_before_event_day(store_path):
+    save_card(_card_results(), EVENT, store_path, today="2024-12-01")
+    before = _saved(store_path)
+
+    card = _card_results()
+    # The first bout is now listed the other way round, with a new probability.
+    card[0] |= {"fighter_a_id": "f1", "fighter_a_name": "Alpha Ape",
+                "fighter_b_id": "f8", "fighter_b_name": "Orphan Onyx",
+                "prob_a": 0.60, "model_version": "v2"}
+    card[2] |= {"status": "ok", "prob_a": 0.55, "predicted_winner_id": "f_new"}
+    del card[1]
+    counts = save_card(card, EVENT, store_path, today="2024-12-31")
+    assert counts == {"added": 0, "updated": 2, "removed": 1}
+
+    after = _saved(store_path)
+    assert set(after) == {"f8", "f_new"}
+    assert after["f8"]["prob_a"] == pytest.approx(0.40)  # still in the saved A/B order
+    assert after["f8"]["model_version"] == "v2"
+    assert after["f8"]["prediction_id"] == before["f8"]["prediction_id"]
+    assert after["f_new"]["status"] == "pending"
+    assert not any(save_card(card, EVENT, store_path, today="2024-12-31").values())
+
+
+@pytest.mark.parametrize("today", ["2025-01-02", "2025-01-05"])
+def test_picks_are_locked_from_event_day(store_path, today):
+    save_card(_card_results(), EVENT, store_path, today="2024-12-01")
+    before = store_path.read_bytes()
+    card = _card_results()[:2]
+    card[0]["prob_a"] = 0.9
+    assert not any(save_card(card, EVENT, store_path, today=today).values())
+    # Moving the date later does not reopen picks that were already locked.
+    moved = {**EVENT, "date": "2025-02-01"}
+    assert not any(save_card(card, moved, store_path, today=today).values())
+    assert store_path.read_bytes() == before
+
+
+def test_a_nearly_empty_card_page_removes_nothing(store_path):
+    save_card(_card_results(), EVENT, store_path, today="2024-12-01")
+    counts = save_card(_card_results()[:1], EVENT, store_path, today="2024-12-02")
+    assert counts["removed"] == 0
+    assert len(load_predictions(store_path)) == 3

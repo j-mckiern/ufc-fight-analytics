@@ -24,7 +24,7 @@ retrain:
 export-site *ARGS:
     uv run ufc export-site {{ARGS}}
 
-# Predict the next upcoming event's card (add --save via: just predict-card --save)
+# Predict the next card (--save records it, --all covers every announced card)
 predict-card *ARGS:
     uv run ufc predict-card {{ARGS}}
 

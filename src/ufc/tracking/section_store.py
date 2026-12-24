@@ -10,7 +10,7 @@ import pandas as pd
 import requests
 
 from ufc import config
-from ufc.scraping.card_sections import fetch_sections
+from ufc.scraping.card_sections import fetch_event_pages, find_sections, search_event_pages
 
 COLUMNS = ["prediction_id", "section"]
 
@@ -34,15 +34,21 @@ def update_sections(
     path = sections_path(path)
     known = load_sections(path)
     placed = 0
-    for event_id, rows in predictions.groupby("event_id", sort=False):
-        ids = [str(i) for i in rows["prediction_id"]]
-        past = str(rows.iloc[0]["event_date"]) < today
-        if past and any(i in known for i in ids):
-            continue
-        found = fetch_sections(
-            session, str(event_id), str(rows.iloc[0]["event_name"]),
-            list(zip(rows["fighter_a_name"], rows["fighter_b_name"], strict=True)))
-        new = {i: s for i, s in zip(ids, found, strict=True) if s}
+    wanted = {
+        str(event_id): rows
+        for event_id, rows in predictions.groupby("event_id", sort=False)
+        if str(rows.iloc[0]["event_date"]) >= today
+        or not any(str(i) in known for i in rows["prediction_id"])
+    }
+    pages = fetch_event_pages(session, list(wanted))
+    for event_id, rows in wanted.items():
+        if event_id.startswith("wiki-"):
+            candidates = pages.get(event_id, [])
+        else:
+            candidates = search_event_pages(session, str(rows.iloc[0]["event_name"]))
+        found = find_sections(
+            candidates, list(zip(rows["fighter_a_name"], rows["fighter_b_name"], strict=True)))
+        new = {str(i): s for i, s in zip(rows["prediction_id"], found, strict=True) if s}
         known |= new
         placed += len(new)
     if placed:

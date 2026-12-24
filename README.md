@@ -137,6 +137,7 @@ just app           # launch the Streamlit UI
 just scrape                    # update data/raw incrementally
 just train                     # rebuild features + retrain (about a minute)
 just predict-card --save       # predict the next event and record it
+just predict-card --save --all # every announced card; picks refresh until event day
 just update-results            # after the event: fetch results + score
 just test                      # run the test suite
 ```

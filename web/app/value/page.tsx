@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BetList } from "../../components/bet-list.tsx";
 import { CardPicker } from "../../components/card-picker.tsx";
 import { NoCards } from "../../components/no-cards.tsx";
-import { chooseCard, today } from "../../lib/cards.ts";
+import { chooseCard, today, upcomingMenu } from "../../lib/cards.ts";
 import { loadCards } from "../../lib/data.ts";
 import { readCard, type Fight } from "../../lib/fights.ts";
 
@@ -35,13 +35,12 @@ export default async function Page({ searchParams }: Props) {
   const [surest, closest] = [byChance[0], byChance[byChance.length - 1]];
   const about = (f: Fight) => [`over ${f.pick.over}`, f.weightClass.toLowerCase()].filter(Boolean).join(", ");
   const past = card.date < today();
-  const options = cards.map(({ id, name, date }) => ({ id, name, date }));
 
   return (
     <>
       <section className="hero">
         <div className="wrap">
-          <CardPicker cards={options} selected={options.find((o) => o.id === card.id)!} />
+          <CardPicker groups={upcomingMenu(cards, card, today())} selected={{ id: card.id, name: card.name, date: card.date }} />
           <div className="stack">
             <h1>
               {priced.length === 0

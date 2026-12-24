@@ -68,3 +68,18 @@ def test_a_page_with_few_of_the_fights_is_ignored(tmp_path):
     card = rows(("Conor McGregor", "Max Holloway"), ("X Y", "Z W"), ("Q R", "S T"))
     assert update_sections(card, Session(PAGE), "2026-12-01", path) == 0
     assert not path.exists()
+
+
+def test_wikipedia_events_share_one_request(tmp_path):
+    class Pages(Session):
+        def json(self):
+            return {"query": {"pages": [
+                {"pageid": n, "revisions": [{"slots": {"main": {"content": PAGE}}}]}
+                for n in (1, 2)]}}
+
+    card = rows(("Conor McGregor", "Max Holloway"), ("Cody Garbrandt", "Adrian Yanez"))
+    both = pd.concat([card.assign(event_id=f"wiki-{n}", prediction_id=[f"{n}a", f"{n}b"])
+                      for n in (1, 2)])
+    session = Pages()
+    assert update_sections(both, session, "2026-07-01", tmp_path / "s.csv") == 4
+    assert [c["pageids"] for c in session.calls] == ["1|2"]

@@ -68,8 +68,9 @@ def cmd_predict_card(args) -> None:
     from ufc.modeling.predict import predict_card
     from ufc.modeling.registry import load_model_bundle
     from ufc.scraping.http import make_session
+    from ufc.scraping.sources import SourceError
     from ufc.scraping.upcoming import scrape_upcoming_card, scrape_upcoming_events
-    from ufc.tracking.store import append_predictions
+    from ufc.tracking.store import save_card
 
     session = make_session()
     events = scrape_upcoming_events(session)
@@ -83,27 +84,36 @@ def cmd_predict_card(args) -> None:
             for e in events:
                 print(f"  {e['event_id']}  {e['date']}  {e['name']}")
             return
-        event = matches[0]
-    else:
-        event = events[0]
-
-    print(f"{event['name']} — {event['date']}")
-    bouts = scrape_upcoming_card(event["url"], session)
-    if not bouts:
-        print("No bouts listed yet.")
-        return
+        events = matches
+    elif not args.all:
+        events = events[:1]
 
     bundle = load_model_bundle()
     fighter_features = load_fighter_features()
-    results = predict_card(bundle, fighter_features, bouts, event_date=event["date"])
-    _print_card_results(results)
+    for n, event in enumerate(events):
+        print(f"{event['name']} — {event['date']}")
+        try:
+            bouts = scrape_upcoming_card(event["url"], session)
+        except SourceError as exc:
+            # Far-off events often have no page yet; the next one has to work.
+            if n == 0:
+                raise
+            print(f"  Skipped: {exc}\n")
+            continue
+        results = predict_card(bundle, fighter_features, bouts, event_date=event["date"])
+        if not any(r["status"] == "ok" for r in results):
+            print("  No bouts to predict yet.\n")
+            continue
+        _print_card_results(results)
+        if args.save:
+            counts = save_card(results, event)
+            print("  Saved: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
+        print()
 
     if args.save:
-        added = append_predictions(results, event)
-        print(f"\nSaved {added} predictions to {config.PREDICTIONS_CSV}")
         cmd_save_sections(args)
     else:
-        print("\n(run with --save to record these predictions)")
+        print("(run with --save to record these predictions)")
 
 
 def cmd_update_results(args) -> None:
@@ -167,24 +177,26 @@ def cmd_save_odds(args) -> None:
     from datetime import date
 
     from ufc.scraping.http import make_session
-    from ufc.scraping.odds import fetch_event_odds, fetch_upcoming_odds_events
+    from ufc.scraping.odds import event_odds, fetch_feed, fetch_upcoming_odds_events
     from ufc.tracking.odds_store import append_odds, find_odds_event
-    from ufc.tracking.store import load_predictions, next_event_rows
+    from ufc.tracking.store import load_predictions, upcoming_rows
 
     today = date.today().isoformat()
-    rows = next_event_rows(load_predictions(), today)
-    if len(rows) == 0:
+    upcoming = upcoming_rows(load_predictions(), today)
+    if len(upcoming) == 0:
         print("No saved predictions for an upcoming event.")
         return
     session = make_session()
-    event = find_odds_event(
-        fetch_upcoming_odds_events(session, today), str(rows.iloc[0]["event_date"])
-    )
-    if event is None:
-        print("The odds feed has no event on that date yet.")
-        return
-    added = append_odds(rows, fetch_event_odds(session, event["pk"]))
-    print(f"Saved {added} prices for {event['name']}.")
+    events = fetch_upcoming_odds_events(session, today)
+    feed = fetch_feed(session)  # one credit, however many cards are saved
+    for _, rows in upcoming.groupby("event_id", sort=False):
+        name = rows.iloc[0]["event_name"]
+        event = find_odds_event(events, str(rows.iloc[0]["event_date"]))
+        if event is None:
+            print(f"{name}: not listed on that date.")
+            continue
+        added = append_odds(rows, event_odds(session, event, feed))
+        print(f"Saved {added} prices for {name}.")
 
 
 def cmd_save_sections(args) -> None:
@@ -239,6 +251,9 @@ def main() -> None:
         "predict-card", help="Predict an upcoming event's card"
     )
     predict_card.add_argument("--event-id", help="Upcoming event id (default: next)")
+    predict_card.add_argument(
+        "--all", action="store_true", help="Every announced card, not only the next"
+    )
     predict_card.add_argument(
         "--save", action="store_true", help="Record predictions for later review"
     )

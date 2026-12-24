@@ -2,11 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { formatDate } from "../lib/cards.ts";
+import { formatDate, type MenuCard, type MenuGroup } from "../lib/cards.ts";
 
-type Option = { id: string; name: string; date: string };
-
-export function CardPicker({ cards, selected }: { cards: Option[]; selected: Option }) {
+export function CardPicker({ groups, selected }: { groups: MenuGroup[]; selected: MenuCard }) {
   const router = useRouter();
   const pathname = usePathname();
   const [busy, start] = useTransition();
@@ -22,7 +20,11 @@ export function CardPicker({ cards, selected }: { cards: Option[]; selected: Opt
             start(() => router.push(`${pathname}?${query}`, { scroll: false }));
           }}
         >
-          {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {groups.map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </optgroup>
+          ))}
         </select>
       </label>
       <span>{formatDate(selected.date)}</span>

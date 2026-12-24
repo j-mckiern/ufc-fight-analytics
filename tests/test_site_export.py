@@ -16,7 +16,7 @@ from ufc.site.matchup import matchup_response, shared_weight_class
 from ufc.tracking.odds_store import append_odds, find_odds_event, load_odds
 from ufc.tracking.reconcile import reconcile
 from ufc.tracking.store import (
-    append_predictions,
+    save_card,
     load_predictions,
     next_event_rows,
     save_predictions,
@@ -52,8 +52,8 @@ def store(tmp_path_factory):
                 _bout("f_new", "New Guy", "f3", "Bruno Silva")]),
     ]
     for event, bouts in cards:
-        append_predictions(
-            predict_card(bundle, features, bouts, event["date"]), event, path)
+        save_card(
+            predict_card(bundle, features, bouts, event["date"]), event, path, TODAY)
     save_predictions(reconcile(load_predictions(path), raw)[0], path)
 
     # The feed lists this fight in the opposite corner order.
@@ -267,14 +267,19 @@ def test_save_odds_command(store, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(datetime, "date", FixedDate)
     monkeypatch.setattr(config, "DATA_DIR", data_dir)
     monkeypatch.setattr(config, "PREDICTIONS_CSV", data_dir / "predictions.csv")
+    credits = []
+    monkeypatch.setattr(feed, "fetch_feed", lambda session: credits.append(1) or [])
     monkeypatch.setattr(feed, "fetch_upcoming_odds_events", lambda session, today: [
-        {"pk": 7, "name": "Next Night", "date": NEXT["date"]}])
-    monkeypatch.setattr(feed, "fetch_event_odds", lambda session, pk: {
+        {"pk": 7, "name": "Next Night", "date": NEXT["date"]},
+        {"pk": 8, "name": "Later Night", "date": LATER["date"]}])
+    monkeypatch.setattr(feed, "event_odds", lambda session, event, feed: {
         "sportsbooks": [{"slug": "dk", "short_name": "DraftKings"}],
         "fights": [{"fighter1_name": "Alpha Ape", "fighter2_name": "Bravo Bear",
                     "is_cancelled": False,
                     "offers": {"dk": {"odds1": 120, "odds2": -140}}}]})
     cli.cmd_save_odds(None)
-    assert "Saved 1 prices" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Saved 1 prices" in out and LATER["name"] in out
+    assert len(credits) == 1
     [row] = load_odds(data_dir / "odds.csv").to_dict("records")
     assert (row["odds_a"], row["odds_b"]) == (120, -140)

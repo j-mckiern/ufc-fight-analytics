@@ -12,7 +12,7 @@ from ufc.modeling.predict import predict_card
 from ufc.scraping.http import make_session
 from ufc.scraping.sources import SourceError
 from ufc.scraping.upcoming import scrape_upcoming_card, scrape_upcoming_events
-from ufc.tracking.store import append_predictions, load_predictions
+from ufc.tracking.store import load_predictions, save_card
 
 st.title("🗓️ Upcoming Fight Card")
 
@@ -73,9 +73,10 @@ if already:
     st.caption(f"{already} predictions already saved for this event.")
 
 if st.button("💾 Save predictions for tracking", type="primary"):
-    added = append_predictions(results, event)
-    if added:
-        st.success(f"Saved {added} predictions. Review them after the event "
+    counts = save_card(results, event)
+    if any(counts.values()):
+        st.success(f"Saved: {counts['added']} new, {counts['updated']} updated, "
+                   f"{counts['removed']} removed. Review them after the event "
                    "on the Review & Retrain page.")
     else:
-        st.info("These bouts are already saved.")
+        st.info("Already saved and up to date.")

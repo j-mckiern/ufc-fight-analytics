@@ -9,7 +9,7 @@ on:
         description: Retrain even if no new fights arrived
         type: boolean
         default: false
-  # Turn on once the replacement data source works from a manual run.
+  # Turn on once a manual run works.
   # schedule:
   #   - cron: "17 14 * * 2,5"  # Tuesday: results, retrain. Friday: late card changes, odds.
 
@@ -49,7 +49,6 @@ jobs:
       - name: Install
         run: uv sync --frozen --no-dev
 
-      # Add the new source's API key as an env entry on the steps that need it.
       - name: Update data and reconcile results
         run: uv run --no-sync ufc update-results
 
@@ -71,8 +70,8 @@ jobs:
       - name: Rebuild fighter features
         run: uv run --no-sync ufc prepare
 
-      - name: Predict the next card
-        run: uv run --no-sync ufc predict-card --save
+      - name: Predict the upcoming cards
+        run: uv run --no-sync ufc predict-card --save --all
 
       - name: Save odds
         id: odds

@@ -284,6 +284,24 @@ def test_upcoming_events_skip_those_without_their_own_page(fixed_today):
         ("wiki-2", "UFC 337: Strickland vs. Imavov 2")]
 
 
+def test_listing_events_also_loads_their_cards(fixed_today):
+    calls = []
+
+    def answer(url, params):
+        calls.append(params)
+        if params["action"] == "parse":
+            return _wikipedia(url, params)
+        text = (FIXTURES / "wikipedia_card.txt").read_text()
+        return FakeResponse({"query": {"pages": [
+            {"title": "UFC 337", "pageid": 2,
+             "revisions": [{"slots": {"main": {"content": text}}}]}]}})
+
+    source, session = WikipediaCards(), FakeSession(answer)
+    [event] = source.upcoming_events(session)
+    assert len(source.card(event["url"], session)) > 1
+    assert len(calls) == 2
+
+
 def test_upcoming_card_marks_unidentified_fighters(tmp_path):
     raw = tmp_path / "raw"
     raw.mkdir()
@@ -346,7 +364,7 @@ def test_event_odds_keep_only_card_fights_in_card_order(odds_sources):
 
 def test_odds_events(odds_sources):
     assert odds.fetch_upcoming_odds_events(None, "2027-01-30") == [
-        {"pk": "wiki-9", "name": "UFC 336", "date": "2027-01-30"}]
+        {"pk": "wiki-9", "name": "UFC 336", "date": "2027-01-30", "url": "u"}]
     assert odds.fetch_upcoming_odds_events(None, "2027-01-31") == []
     assert odds.fetch_event_odds(None, "gone") == {"sportsbooks": [], "fights": []}
 

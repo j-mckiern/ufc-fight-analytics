@@ -62,23 +62,34 @@ def match_sections(bouts: list[tuple], listed: list[dict]) -> list[str | None]:
     ]
 
 
-def fetch_sections(
-    session: requests.Session, event_id: str, event_name: str, bouts: list[tuple]
-) -> list[str | None]:
-    """Each bout's section, all None if no event page covers most of the card."""
-    if event_id.startswith("wiki-"):
-        pages = {"pageids": event_id.removeprefix("wiki-")}
-    else:
-        pages = {"generator": "search", "gsrsearch": event_name, "gsrlimit": 5}
+def _pages(session: requests.Session, **which) -> list[dict]:
     resp = session.get(API_URL, timeout=30, params={
         "action": "query", "format": "json", "formatversion": 2,
-        "prop": "revisions", "rvprop": "content", "rvslots": "main", **pages,
+        "prop": "revisions", "rvprop": "content", "rvslots": "main", **which,
     })
     resp.raise_for_status()
+    return [p for p in resp.json().get("query", {}).get("pages", []) if "revisions" in p]
+
+
+def fetch_event_pages(session: requests.Session, event_ids: list[str]) -> dict[str, list[dict]]:
+    """The pages of events that came from Wikipedia, in one request per 50."""
+    ids = [i.removeprefix("wiki-") for i in event_ids if i.startswith("wiki-")]
+    found = {}
+    for start in range(0, len(ids), 50):
+        for page in _pages(session, pageids="|".join(ids[start:start + 50])):
+            found[f"wiki-{page['pageid']}"] = [page]
+    return found
+
+
+def search_event_pages(session: requests.Session, event_name: str) -> list[dict]:
+    """Pages that may be about an event we only know by name."""
+    return _pages(session, generator="search", gsrsearch=event_name, gsrlimit=5)
+
+
+def find_sections(pages: list[dict], bouts: list[tuple]) -> list[str | None]:
+    """Each bout's section, all None if no page covers most of the card."""
     best: list[str | None] = [None] * len(bouts)
-    for page in resp.json().get("query", {}).get("pages", []):
-        if "revisions" not in page:
-            continue
+    for page in pages:
         found = match_sections(
             bouts, parse_sections(page["revisions"][0]["slots"]["main"]["content"]))
         # Other events share a fighter or two, so ask for most of the card.

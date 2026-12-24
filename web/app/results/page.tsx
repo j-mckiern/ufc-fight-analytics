@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CardPicker } from "../../components/card-picker.tsx";
 import { NoCards } from "../../components/no-cards.tsx";
 import { PickTable } from "../../components/pick-table.tsx";
-import { chooseCard } from "../../lib/cards.ts";
+import { chooseCard, yearMenu } from "../../lib/cards.ts";
 import { loadCards } from "../../lib/data.ts";
 import { readCard } from "../../lib/fights.ts";
 
@@ -31,13 +31,12 @@ export default async function Page({ searchParams }: Props) {
   const misses = scored.filter((f) => !f.result!.correct);
   // The menu keeps the chosen card between pages, and that one may not have results.
   const waiting = saved.find((c) => c.id === asked && c.id !== card.id);
-  const options = cards.map(({ id, name, date }) => ({ id, name, date }));
 
   return (
     <>
       <section className="hero">
         <div className="wrap">
-          <CardPicker cards={options} selected={options.find((o) => o.id === card.id)!} />
+          <CardPicker groups={yearMenu(cards)} selected={{ id: card.id, name: card.name, date: card.date }} />
           <div className="stack">
             <h1>{right.length} of {scored.length} picks right</h1>
             <p className="lede">

@@ -99,6 +99,11 @@ def parse_card(wikitext: str) -> list[dict]:
 class WikipediaCards:
     name = "Wikipedia"
 
+    def __init__(self):
+        # Event pages by id, as of the last upcoming_events() call. Asking for
+        # them one by one makes Wikipedia refuse the later ones.
+        self._texts: dict[str, str] = {}
+
     def _query(self, session: requests.Session, **params) -> dict:
         resp = get(session, API_URL, self.name,
                    params={"format": "json", "formatversion": 2, "redirects": 1, **params})
@@ -117,11 +122,16 @@ class WikipediaCards:
         if not listed:
             return []
 
-        query = self._query(session, action="query",
+        query = self._query(session, action="query", prop="revisions",
+                            rvprop="content", rvslots="main",
                             titles="|".join(e["title"] for e in listed[:50]))["query"]
         moved = {m["from"]: m["to"]
                  for step in ("normalized", "redirects") for m in query.get(step, [])}
         pages = {p["title"]: p["pageid"] for p in query["pages"] if "pageid" in p}
+        self._texts = {
+            str(p["pageid"]): p["revisions"][0]["slots"]["main"]["content"]
+            for p in query["pages"] if p.get("revisions")
+        }
         events = []
         for event in listed:
             title = event["title"]
@@ -142,6 +152,8 @@ class WikipediaCards:
     def card(self, event_url: str, session: requests.Session) -> list[dict]:
         if not event_url.startswith(_PAGE_URL):
             raise SourceError(f"Not a Wikipedia event address: {event_url}")
-        page = self._query(session, action="parse", prop="wikitext",
-                           pageid=event_url.removeprefix(_PAGE_URL))
-        return parse_card(page["parse"]["wikitext"])
+        page_id = event_url.removeprefix(_PAGE_URL)
+        if page_id not in self._texts:
+            page = self._query(session, action="parse", prop="wikitext", pageid=page_id)
+            self._texts[page_id] = page["parse"]["wikitext"]
+        return parse_card(self._texts[page_id])

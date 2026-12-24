@@ -20,12 +20,12 @@ ODDS_SOURCE: OddsSource = TheOddsApi()
 
 
 def fetch_upcoming_odds_events(session: requests.Session, today: str) -> list[dict]:
-    """UFC events on or after ``today`` (YYYY-MM-DD), soonest first: {pk, name, date}.
+    """UFC events on or after ``today`` (YYYY-MM-DD), soonest first: {pk, name, date, url}.
 
     Uses no odds credits. Listed events may not have any odds yet.
     """
     return [
-        {"pk": e["event_id"], "name": e["name"], "date": e["date"]}
+        {"pk": e["event_id"], "name": e["name"], "date": e["date"], "url": e["url"]}
         for e in CARD_SOURCE.upcoming_events(session) if e["date"] >= today
     ]
 
@@ -57,8 +57,23 @@ def _find_offers(bout: dict, event_date: str, feed: list[dict]) -> dict | None:
     return None
 
 
+def fetch_feed(session: requests.Session) -> list[dict]:
+    """Every upcoming MMA fight's odds, for fetch_event_odds. Costs 1 credit."""
+    return ODDS_SOURCE.moneylines(session)
+
+
 def fetch_event_odds(session: requests.Session, event_pk: str) -> dict:
-    """One event's odds. Costs 1 credit.
+    """One event's odds, as in event_odds(). Costs 1 credit."""
+    event = next(
+        (e for e in fetch_upcoming_odds_events(session, "") if e["pk"] == event_pk), None
+    )
+    if event is None:
+        return {"sportsbooks": [], "fights": []}
+    return event_odds(session, event, fetch_feed(session))
+
+
+def event_odds(session: requests.Session, event: dict, feed: list[dict]) -> dict:
+    """The feed's odds for one of fetch_upcoming_odds_events()'s events.
 
     Returns ``{sportsbooks: [{slug, short_name}], fights: [...]}`` where each
     fight has fighter1_name, fighter2_name (spelled as on the card), best_odds1,
@@ -66,14 +81,7 @@ def fetch_event_odds(session: requests.Session, event_pk: str) -> dict:
     are American, and None when the book has no price. Bouts without odds are
     left out.
     """
-    event = next(
-        (e for e in CARD_SOURCE.upcoming_events(session) if e["event_id"] == event_pk), None
-    )
-    bouts = CARD_SOURCE.card(event["url"], session) if event else []
-    if not bouts:
-        return {"sportsbooks": [], "fights": []}
-
-    feed = ODDS_SOURCE.moneylines(session)
+    bouts = CARD_SOURCE.card(event["url"], session)
     books: dict[str, str] = {}
     fights = []
     for bout in bouts:
