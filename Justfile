@@ -1,3 +1,6 @@
+# Keys such as ODDS_API_KEY come from a .env file here or in a parent folder
+set dotenv-load
+
 default:
     @just --list
 
@@ -24,6 +27,10 @@ export-site *ARGS:
 # Predict the next upcoming event's card (add --save via: just predict-card --save)
 predict-card *ARGS:
     uv run ufc predict-card {{ARGS}}
+
+# Save the sportsbook prices for the next saved card
+save-odds:
+    uv run ufc save-odds
 
 # Look up which saved fights are main card, prelims or early prelims
 save-sections:

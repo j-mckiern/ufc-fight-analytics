@@ -85,6 +85,13 @@ just update-results            # after the event: fetch results + score
 just test                      # run the test suite
 ```
 
+API keys go in a file named `.env` in the project folder, which git ignores and every
+`just` command loads:
+
+```
+ODDS_API_KEY=your-key-here
+```
+
 ## Website
 
 `just web` exports the current data to `web/.data`, builds the site and starts it
