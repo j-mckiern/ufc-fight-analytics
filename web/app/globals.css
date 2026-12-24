@@ -262,6 +262,28 @@ tbody tr:last-child > * { border-bottom: 0; }
   border-bottom: 1px solid var(--line);
 }
 .facts strong { display: block; font-size: 26px; }
+.strictness { max-width: 460px; }
+.strictness > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.strictness label { font-weight: 600; }
+.strictness output { font-size: 21px; font-weight: 700; white-space: nowrap; }
+/* Blue up to the handle. The handle is 22px wide, so its center stops 11px from each end. */
+.strictness input {
+  --track: linear-gradient(90deg, var(--blue) calc(11px + (100% - 22px) * var(--at)), var(--line) 0) center / 100% 6px no-repeat;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: var(--track);
+  cursor: pointer;
+}
+.strictness input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--blue-text); }
+.strictness input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--blue-text); }
+/* The ring goes on the handle, where it does not cut through the text. */
+.strictness input:focus-visible { outline: none; }
+.strictness input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--blue-text); outline-offset: 3px; }
+.strictness input:focus-visible::-moz-range-thumb { outline: 3px solid var(--blue-text); outline-offset: 3px; }
+
 .bet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 26px; padding: 13px 20px; border-left: 4px solid var(--red); background: var(--surface); }
 .bet.corner-b { border-color: var(--blue); }
 .bet .who { flex: 1 1 280px; }

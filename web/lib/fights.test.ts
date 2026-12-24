@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chooseCard, formatDate } from "./cards.ts";
-import { chances, formRows, leads, readCard, tapeRows } from "./fights.ts";
+import { chances, formRows, leads, readCard, tapeRows, shownEdge } from "./fights.ts";
 import { shortNames, splitName } from "./names.ts";
 import { bestOffer, fairOdds, impliedChance, profitOnTen } from "./odds.ts";
 import { fighterNote, searchFighters } from "./search.ts";
@@ -129,4 +129,8 @@ test("search ignores accents and case, and puts experience first", () => {
   assert.deepEqual(searchFighters(all, "SILVA").map((f) => f.name), ["Anderson Silva", "Bruno Silva"]);
   assert.deepEqual(searchFighters(all, "  "), []);
   assert.equal(fighterNote(all[1]), "10-0, 155 lb");
+});
+
+test("the slider uses the gap between the two percentages on screen", () => {
+  assert.equal(shownEdge({ chanceText: "58%", impliedText: "55%" }), 3);
 });

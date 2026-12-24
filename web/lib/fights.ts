@@ -120,6 +120,10 @@ export function chances(probA: number): [number, number] {
 
 const call = (chance: number) =>
   chance > 0.8 ? "Strong pick" : chance > 0.65 ? "Solid pick" : chance > 0.55 ? "Lean" : "Toss-up";
+/** The gap a reader sees between "Our chance" and "Odds suggest", in points. */
+export const shownEdge = (bet: Pick<Bet, "chanceText" | "impliedText">) =>
+  parseInt(bet.chanceText, 10) - parseInt(bet.impliedText, 10);
+
 const rating = (edge: number) =>
   edge >= 0.06 ? "Strong value" : edge >= 0.04 ? "Good value" : "Slight value";
 
