@@ -29,7 +29,7 @@ State is committed only at the end, so a failed run publishes nothing. Retrainin
 
 The sources are listed in [data-sources.md](data-sources.md). The Odds API forbids offering its data as downloadable files. The design applies that rule to everything it stores.
 
-**Storage.** Raw data (`data/raw/`), predictions and odds snapshots (`data/odds.csv`) live only in the private state repository. The older data, predictions and model committed here are a frozen copy. New data is never added to this repository.
+**Storage.** Raw data (`data/raw/`), predictions and odds snapshots (`data/odds.csv`) live only in the private state repository. None of it is kept in this repository. Older versions remain in its history.
 
 **Reading and writing.** The job runs in the state repository, so its checkout already contains the data. `UFC_DATA_DIR` and `UFC_MODELS_DIR` point the package at that checkout. The job checks out this public repository separately, without credentials, and pushes its results back with the built-in token, which cannot write to any other repository. Its logs are private too.
 
