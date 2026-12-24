@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "npm ci && node scripts/fetch-state.ts",
+  "functions": {
+    "api/matchup.py": {
+      "maxDuration": 30,
+      "excludeFiles": "{node_modules/**,.next/**,app/**,components/**,lib/**,scripts/**,.data/v1/**}"
+    }
+  },
+  "git": { "deploymentEnabled": { "**": false, "main": true } }
+}

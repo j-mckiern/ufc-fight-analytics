@@ -6,3 +6,7 @@ next-env.d.ts
 
 # written by `just web-data`; never commit or serve these files whole
 .data/
+
+# written by scripts/fetch-state.ts on Vercel
+/ufc/
+/requirements.txt

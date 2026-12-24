@@ -1,6 +1,6 @@
 # Hosting and automatic updates
 
-Limits were checked in the linked official docs on 2026-12-23. Nothing has been deployed yet.
+Limits were checked in the linked official docs on 2026-12-23.
 
 ## Architecture
 
@@ -136,13 +136,14 @@ Vercel lists scrapers as [never fair use](https://vercel.com/docs/limits/fair-us
 - **Bad site build:** use Vercel's [Instant Rollback](https://vercel.com/docs/instant-rollback). On Hobby it reaches only the previous deployment. New builds then stay off the live site until you promote one.
 - **Bad model or data:** run `git revert` on that update in the state repository, push, and call the deploy hook. Model, features and JSON go back together. Later predictions are reverted too, so to undo only a model, restore `models/current/` from an older commit and run the workflow.
 
-## Setup steps for you
+## Setup
 
-1. Commit or discard the October data and model in your main checkout. They are the starting state.
-2. Create a private repository, and copy in the contents of `deploy/state-repo/`, plus `data/` and `models/`.
-3. Merge this branch and the new data source, then add the API keys as Actions secrets.
-4. Run the workflow by hand and check the commit it makes.
-5. Create the Vercel project from this repository with `web/` as its root directory. Add `STATE_REPO_TOKEN`, create a deploy hook, and save it as `VERCEL_DEPLOY_HOOK`.
-6. Uncomment the schedule in the state repository.
+1. The private repository is `j-mckiern/ufc-fight-analytics-data`: the contents of `deploy/state-repo/`, plus `data/` and `models/`. Its Actions secret `ODDS_API_KEY` holds the odds key.
+2. Create a fine-grained GitHub token with read-only **Contents** access to that repository only.
+3. Create the Vercel project from this repository with `web` as its root directory and these environment variables:
+   - `STATE_REPO_TOKEN`: the token from step 2.
+   - `VERCEL_SUPPORT_LARGE_FUNCTIONS`: `1`. The matchup function is about 234 MB before compiled bytecode, just over the 225 MB standard limit.
+4. Create a deploy hook for `main` and save its address as the Actions secret `VERCEL_DEPLOY_HOOK` in the private repository.
+5. Run the workflow by hand, check the site, then uncomment the schedule.
 
-Still to prove at the first deploy: the build step that copies `site/` and `src/ufc` into `web/`, and the function's real bundle size and cold start.
+`web/vercel.json` holds the build settings. On Vercel, `web/scripts/fetch-state.ts` runs after `npm ci` and brings in the exported data and `src/ufc`. Only `main` is deployed.
