@@ -1,13 +1,9 @@
 from ufc.features.build import build_fighter_features
-from ufc.features.cleaning import clean_fight_data
-from ufc.features.history import compute_fighter_history
 from ufc.modeling.lookup import find_fighters
 
 
 def _ff(fighters_df, fights_df, fight_stats_df):
-    fights_clean, stats_clean = clean_fight_data(fights_df, fight_stats_df)
-    hist = compute_fighter_history(stats_clean, fights_clean)
-    return build_fighter_features(fighters_df, hist)
+    return build_fighter_features(fighters_df, fight_stats_df, fights_df)
 
 
 def test_exact_and_case_insensitive(fighters_df, fights_df, fight_stats_df):

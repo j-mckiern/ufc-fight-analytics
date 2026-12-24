@@ -22,8 +22,9 @@ def test_end_to_end_build(raw_dir, tmp_path):
     }
     debut = data.fighter_features[data.fighter_features["fighter_id"] == "f7"].iloc[0]
     assert debut["hist_fights"] == 0
-    # rates stay NaN so the shared imputer handles them at prediction time
-    assert pd.isna(debut["hist_win_rate"])
+    # prediction starts from history that includes the most recent fight (ft8)
+    f1 = data.fighter_features[data.fighter_features["fighter_id"] == "f1"].iloc[0]
+    assert f1["hist_last_date"] == pd.Timestamp("2025-01-01")
 
     prepared = save_prepared(data, tmp_path / "prepared")
     saved = {p.name for p in prepared.iterdir()}

@@ -5,15 +5,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import joblib
-from sklearn.pipeline import Pipeline
+from sklearn.base import ClassifierMixin
 
 from ufc import config
-from ufc.features.build import PrepParams
+from ufc.features.transform import PrepParams
 
 
 @dataclass
 class ModelBundle:
-    pipeline: Pipeline
+    pipeline: ClassifierMixin
     params: PrepParams
     metadata: dict
 
@@ -33,8 +33,8 @@ def load_model_bundle(model_dir: Path | None = None) -> ModelBundle:
         raise FileNotFoundError(
             f"No model bundle at {model_dir}. Run `ufc train` first."
         )
-    pipeline = joblib.load(model_path)
     with open(model_dir / "metadata.json") as f:
         metadata = json.load(f)
     params = PrepParams.from_dict(metadata["prep_params"])
+    pipeline = joblib.load(model_path)
     return ModelBundle(pipeline=pipeline, params=params, metadata=metadata)

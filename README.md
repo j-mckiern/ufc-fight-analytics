@@ -6,28 +6,81 @@ model performs against real events.
 
 ## Results
 
-Test metrics on the rolling 18-month holdout (fights the model never saw,
-evaluated after each retrain — see `just model-info` for the live numbers):
+The model picks the winner in about **61–65% of fights**. Its probabilities are
+well calibrated: fights it calls 70/30 go that way about 70% of the time.
 
-| Model | Accuracy | AUC |
-|---|---|---|
-| **Logistic Regression** | **70.8%** | **0.781** |
-| Random Forest | 69.6% | 0.774 |
-| Gradient Boosting | 67.9% | 0.748 |
+Earlier versions of this README reported 70.8% accuracy. That number was
+inflated: the model was fed each fighter's career averages as of scrape time,
+which include the results of the fights it was being tested on. Those inputs are
+gone. Before and after, on the same fights (data through 3 October 2026,
+logistic regression):
 
-The best candidate by AUC is saved automatically; the winner can change between
-retrains. Real-world accuracy against upcoming events is tracked separately in
-`data/predictions.csv` (see the Review & Retrain page).
+| | Fights | Accuracy | AUC | Log loss | Brier | Calibration error |
+|---|---|---|---|---|---|---|
+| **Holdout, from 3 April 2025** | 808 | | | | | |
+| Before (leaky) | | 71.4% | 0.797 | 0.544 | 0.184 | 0.017 |
+| **After** | | **64.7%** | **0.704** | **0.632** | **0.220** | **0.025** |
+| **Walk-forward, 2014–2026** | 6,251 | | | | | |
+| Before (leaky) | | 66.5% | 0.729 | 0.604 | 0.209 | 0.011 |
+| **After** | | **61.4%** | **0.658** | **0.654** | **0.231** | **0.004** |
+
+For log loss, Brier and calibration error, lower is better; always saying 50/50
+scores 0.693 and 0.250 on the first two. *Walk-forward* means each year is
+predicted by a model trained only on the years before it. It covers far more
+fights than the holdout, so it is the better guide to what to expect.
+
+Walk-forward by year, after the fix:
+
+| Year | Fights | Accuracy | AUC | Log loss | Brier |
+|---|---|---|---|---|---|
+| 2014 | 493 | 57.8% | 0.596 | 0.685 | 0.245 |
+| 2015 | 462 | 60.0% | 0.656 | 0.653 | 0.231 |
+| 2016 | 483 | 62.5% | 0.658 | 0.658 | 0.232 |
+| 2017 | 445 | 61.1% | 0.650 | 0.658 | 0.233 |
+| 2018 | 468 | 64.3% | 0.676 | 0.650 | 0.229 |
+| 2019 | 505 | 58.8% | 0.612 | 0.674 | 0.241 |
+| 2020 | 442 | 61.1% | 0.651 | 0.658 | 0.232 |
+| 2021 | 495 | 60.0% | 0.649 | 0.659 | 0.233 |
+| 2022 | 505 | 61.2% | 0.656 | 0.650 | 0.230 |
+| 2023 | 503 | 59.4% | 0.664 | 0.648 | 0.229 |
+| 2024 | 511 | 63.0% | 0.683 | 0.641 | 0.225 |
+| 2025 | 515 | 65.4% | 0.694 | 0.635 | 0.222 |
+| 2026 | 424 | 63.7% | 0.705 | 0.633 | 0.221 |
+
+### How the model is chosen
+
+Three candidates are compared by log loss on ten one-year walk-forward windows
+that all end before the holdout starts. The holdout plays no part in the choice:
+
+| Candidate | Walk-forward log loss (decides) | Holdout accuracy | Holdout log loss |
+|---|---|---|---|
+| **Logistic regression** (saved) | **0.655** | 64.7% | 0.632 |
+| Random forest | 0.662 | 66.7% | 0.636 |
+| Gradient boosting | 0.662 | 66.0% | 0.636 |
+
+The random forest got more holdout picks right, but 2 points on 808 fights is
+within chance, and switching because of it would bring back the bias this setup
+avoids. `just model-info` prints the current model's full numbers, including
+every fold and the calibration table. Accuracy on saved predictions is tracked
+separately in `data/predictions.csv` (see the Review & Retrain page).
 
 ### Known limitations
 
-- Career-average stats (SLpM, takedown accuracy, …) come from the fighter's
-  profile *as of scrape time*, not as of each historical fight — they can't be
-  reconstructed from this source. Historical `hist_*` features and age (when
-  date of birth is known) are computed leak-free at each fight date.
+- About 4 in 5 fighters have no stored date of birth. For them it is estimated
+  from the whole-year age scraped on 18 March 2026, which is accurate to within
+  six months. Ages are then computed as of each fight.
+- Height, reach and stance come from the current profile. They rarely change,
+  but they are often missing for fighters with short UFC careers. Gaps are
+  filled with the weight class's median.
+- The data has no clock time for finishes, so per-minute rates assume a finish
+  came halfway through its last round.
+- History covers UFC fights only. A fighter's record elsewhere isn't used, so
+  debuts are rated as average newcomers.
 - No fight-camp, injury, short-notice, or betting-line features.
-- Debut fighters have no data, so their bouts are skipped with a warning
-  rather than predicted.
+- The Elo step size was picked from three values using the pre-holdout
+  walk-forward windows, so those scores are very slightly optimistic.
+- Fighters with no profile at all are skipped with a warning rather than
+  predicted.
 
 ## Project Structure
 
@@ -36,8 +89,8 @@ ufc-fight-analytics/
 ├── src/ufc/                 # Installable package (all pipeline logic)
 │   ├── config.py            # Paths + modeling constants
 │   ├── scraping/            # Incremental ufcstats.com scrapers (+ upcoming cards)
-│   ├── features/            # Cleaning, leak-free history, imputation, encoding
-│   ├── modeling/            # Training, model bundles, prediction, name lookup
+│   ├── features/            # Cleaning, pre-fight history + Elo, feature transform
+│   ├── modeling/            # Training, evaluation, model bundles, prediction
 │   ├── tracking/            # Predictions store, result reconciliation, retrain
 │   └── cli.py               # `ufc` command-line entry point
 ├── app/                     # Streamlit UI (matchup, card, value-bets, review, model)
@@ -57,13 +110,15 @@ ufc-fight-analytics/
 
 1. **Scrape** — `just scrape` pulls only events it hasn't seen (tracked in
    `data/raw/events.csv`) and refreshes profiles of fighters who fought.
-2. **Prepare** — features are engineered from prior fights only (expanding
-   windows shifted by one), fighters are randomly assigned to A/B for a ~50/50
-   target, and imputation parameters are fitted on the training split and saved
-   with the model so prediction uses identical values.
-3. **Train** — three candidates are compared on a temporal holdout (most recent
-   18 months); the best is saved as a scikit-learn Pipeline with its metadata,
-   and the previous bundle is archived.
+2. **Prepare** — each fighter's running totals (strikes, takedowns and control,
+   both landed and allowed), results, Elo rating and layoff are computed from
+   fights before each date. Every feature is the difference between the two
+   fighters. Prediction uses the same code with history up to today, and a test
+   replays past events to check it builds identical rows.
+3. **Train** — candidates are compared on walk-forward windows, the best is
+   scored once on the most recent 18 months, saved with its metadata, and the
+   previous bundle is archived. Swapping the two fighters always gives the
+   mirrored probability.
 4. **Predict** — pick a matchup in the app, or predict a whole upcoming card
    (scraped live). Saving a card records the predictions as pending.
 5. **Review & retrain** — after the event, one click fetches results, matches
@@ -74,12 +129,13 @@ ufc-fight-analytics/
 
 ```bash
 uv sync            # install dependencies (installs the ufc package editable)
+just train         # build features + model; needed once, and after feature changes
 just web           # website at http://localhost:3000 (needs Node 24 and `just prepare`)
 just app           # launch the Streamlit UI
 
 # or headless:
 just scrape                    # update data/raw incrementally
-just train                     # rebuild features + retrain
+just train                     # rebuild features + retrain (about a minute)
 just predict-card --save       # predict the next event and record it
 just update-results            # after the event: fetch results + score
 just test                      # run the test suite

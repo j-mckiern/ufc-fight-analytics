@@ -1,51 +1,17 @@
-"""Matchup table construction: A/B assignment, profile + history merges, diffs."""
+"""Matchup table construction: A/B assignment and joining both fighters' data."""
 
 import numpy as np
 import pandas as pd
 
 from ufc.config import SEED
-from ufc.features.history import HIST_COLS, HIST_FEATURES
+from ufc.features.history import STATE_COLS
 
-PROFILE_COLS = [
-    "fighter_id",
-    "height_in",
-    "weight_lb",
-    "reach_in",
-    "stance",
-    "age",
-    "slpm",
-    "str_acc_dec",
-    "sapm",
-    "str_def_dec",
-    "td_avg",
-    "td_acc_dec",
-    "td_def_dec",
-    "sub_avg",
-]
+# Profile fields that don't change with results. The profile's career averages
+# (slpm, td_avg, ...) and listed weight are scrape-time values: on a historical
+# row they describe the fighter's future, so they must never become features.
+PROFILE_COLS = ["height_in", "reach_in", "stance", "dob", "age"]
 
-DIFF_PAIRS = [
-    "height_in",
-    "weight_lb",
-    "reach_in",
-    "age",
-    "slpm",
-    "str_acc_dec",
-    "sapm",
-    "str_def_dec",
-    "td_avg",
-    "td_acc_dec",
-    "td_def_dec",
-    "sub_avg",
-    "hist_fights",
-    "hist_wins",
-    "hist_losses",
-    "hist_win_rate",
-    "hist_strike_acc",
-    "hist_td_acc",
-    "hist_sub_avg",
-    "hist_ctrl_avg",
-    "hist_finish_rate",
-]
+SIDE_COLS = PROFILE_COLS + STATE_COLS
 
 
 def build_matchups(
@@ -78,67 +44,33 @@ def assign_ab(matchups: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
     return matchups.drop(columns=["winner_id", "loser_id"])
 
 
-def _apply_age_at_event(dataset: pd.DataFrame, suffix: str) -> None:
-    """Replace scrape-time age with age at event_date where dob is known."""
-    dob = pd.to_datetime(dataset[f"dob_{suffix}"], errors="coerce")
-    age_at_event = np.floor((dataset["event_date"] - dob).dt.days / 365.2425)
-    dataset[f"age_{suffix}"] = age_at_event.where(dob.notna(), dataset[f"age_{suffix}"])
-
-
 def merge_matchup_features(
     matchups: pd.DataFrame,
     fighters: pd.DataFrame,
     fighter_hist: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Attach profile and historical features for both fighters, plus A-B diffs.
-
-    If fighters has a `dob` column, age is computed at event_date (leak-free)
-    instead of using the scrape-time age; rows without dob keep the stored age.
-    """
-    profile_cols = list(PROFILE_COLS)
-    has_dob = "dob" in fighters.columns
-    if has_dob:
-        profile_cols = profile_cols + ["dob"]
-
-    dataset = matchups.merge(
-        fighters[profile_cols].rename(
-            columns={c: f"{c}_a" for c in profile_cols if c != "fighter_id"}
-        ),
-        left_on="fighter_a_id",
-        right_on="fighter_id",
-        how="left",
-    ).drop(columns="fighter_id")
-
-    dataset = dataset.merge(
-        fighters[profile_cols].rename(
-            columns={c: f"{c}_b" for c in profile_cols if c != "fighter_id"}
-        ),
-        left_on="fighter_b_id",
-        right_on="fighter_id",
-        how="left",
-    ).drop(columns="fighter_id")
-
-    if has_dob:
-        _apply_age_at_event(dataset, "a")
-        _apply_age_at_event(dataset, "b")
-        dataset = dataset.drop(columns=["dob_a", "dob_b"])
-
-    hist_slim = fighter_hist[HIST_COLS]
-    dataset = dataset.merge(
-        hist_slim.rename(columns={c: f"{c}_a" for c in HIST_FEATURES}),
-        left_on=["fight_id", "fighter_a_id"],
-        right_on=["fight_id", "fighter_id"],
-        how="left",
-    ).drop(columns="fighter_id")
-
-    dataset = dataset.merge(
-        hist_slim.rename(columns={c: f"{c}_b" for c in HIST_FEATURES}),
-        left_on=["fight_id", "fighter_b_id"],
-        right_on=["fight_id", "fighter_id"],
-        how="left",
-    ).drop(columns="fighter_id")
-
-    for col in DIFF_PAIRS:
-        dataset[f"{col}_diff"] = dataset[f"{col}_a"] - dataset[f"{col}_b"]
-
+    """Attach each fighter's profile and pre-fight state as *_a / *_b columns."""
+    profiles = fighters[["fighter_id", *PROFILE_COLS]]
+    sides = fighter_hist.merge(profiles, on="fighter_id", how="left")
+    dataset = matchups
+    for s in ("a", "b"):
+        dataset = dataset.merge(
+            sides.rename(
+                columns={"fighter_id": f"fighter_{s}_id"}
+                | {c: f"{c}_{s}" for c in SIDE_COLS}
+            ),
+            on=["fight_id", f"fighter_{s}_id"],
+            how="left",
+            validate="one_to_one",
+        )
     return dataset
+
+
+def single_matchup(
+    fighter_a: pd.Series, fighter_b: pd.Series, event_date, weight_class: str | None
+) -> pd.DataFrame:
+    """The same row shape as merge_matchup_features, from two lookup rows."""
+    row = {"event_date": pd.Timestamp(event_date), "weight_class": weight_class or "Other"}
+    for s, fighter in (("a", fighter_a), ("b", fighter_b)):
+        row |= {f"{c}_{s}": fighter[c] for c in SIDE_COLS}
+    return pd.DataFrame([row])

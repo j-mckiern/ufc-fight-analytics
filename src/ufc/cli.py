@@ -31,12 +31,21 @@ def cmd_train(args) -> None:
     data = build_training_data()
     save_prepared(data)
     metadata = train_and_save(data)
-    print(f"Trained {len(metadata['metrics'])} candidates "
-          f"(train {metadata['train_rows']} / test {metadata['test_rows']} rows, "
-          f"cutoff {metadata['cutoff']}):")
-    for name, m in metadata["metrics"].items():
-        marker = " <- saved" if name == metadata["model_name"] else ""
-        print(f"  {name:22s} acc {m['accuracy']:.3f}  auc {m['auc']:.3f}{marker}")
+    def _print_scores(scores: dict) -> None:
+        for name, m in scores.items():
+            marker = " <- saved" if name == metadata["model_name"] else ""
+            print(f"  {name:20s} acc {m['accuracy']:.3f}  auc {m['auc']:.3f}  "
+                  f"log loss {m['log_loss']:.3f}  brier {m['brier']:.3f}  "
+                  f"ece {m['ece']:.3f}{marker}")
+
+    folds = metadata["walk_forward"]["folds"]
+    if folds:
+        print(f"Walk-forward, {folds[0]['start']} to {folds[-1]['end']} "
+              f"({sum(f['n'] for f in folds)} fights; chooses the model):")
+        _print_scores(metadata["walk_forward"]["pooled"])
+    print(f"Holdout, from {metadata['cutoff']} ({metadata['test_rows']} fights; "
+          f"report only, trained on {metadata['train_rows']}):")
+    _print_scores(metadata["metrics"])
     print(f"Bundle saved to {config.CURRENT_MODEL_DIR} "
           f"(version {metadata['trained_at']})")
 
