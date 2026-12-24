@@ -53,7 +53,7 @@ So nothing under `site/` goes in `public/`, no route returns a whole file, and t
 | Actions cost of the update job | Uses the private allowance | The same |
 | Actions cost of tests on this code | Free, because the repository is public | Uses the private allowance |
 | Schedule pause after 60 days | Not documented for private repositories | The same |
-| Extra parts | A second repository and a read token for Vercel | None |
+| Extra parts | A second repository and a deploy key for Vercel | None |
 | Vercel Hobby | Builds from this public repository | [Commits must be authored by the account owner](https://vercel.com/docs/git), so the job's own commits may not deploy |
 
 The [private allowance](https://docs.github.com/en/billing/concepts/product-billing/github-actions) on GitHub Free is $12 of compute a month, about 2,000 minutes on a standard Linux runner. The update job needs roughly 45, so cost does not decide this. The choice is between public code and fewer parts. Going private would not recall copies or forks people already have.
@@ -107,9 +107,9 @@ The [private allowance](https://docs.github.com/en/billing/concepts/product-bill
 |---|---|---|
 | Data and odds API keys | State repository, Actions secrets | Fetching data |
 | `VERCEL_DEPLOY_HOOK` | State repository, Actions secrets | Starting a site build. [Anyone with the URL can deploy](https://vercel.com/docs/deploy-hooks) |
-| `STATE_REPO_TOKEN` | Vercel, build environment | Fine-grained GitHub token: read-only contents, state repository only |
+| `STATE_REPO_KEY` | Vercel, build environment | Private half of a read-only deploy key on the state repository. It does not expire |
 
-If the GitHub token expires, builds fail and the last good site stays up. Note its expiry date.
+If the deploy key is removed, builds fail and the last good site stays up. Create a new one the same way.
 
 ## Failure alerts
 
@@ -139,9 +139,9 @@ Vercel lists scrapers as [never fair use](https://vercel.com/docs/limits/fair-us
 ## Setup
 
 1. The private repository is `j-mckiern/ufc-fight-analytics-data`: the contents of `deploy/state-repo/`, plus `data/` and `models/`. Its Actions secret `ODDS_API_KEY` holds the odds key.
-2. Create a fine-grained GitHub token with read-only **Contents** access to that repository only.
+2. Create an SSH key pair and add the public half to that repository as a deploy key, without write access.
 3. Create the Vercel project from this repository with `web` as its root directory and these environment variables:
-   - `STATE_REPO_TOKEN`: the token from step 2.
+   - `STATE_REPO_KEY`: the private half from step 2.
    - `VERCEL_SUPPORT_LARGE_FUNCTIONS`: `1`. The matchup function is about 234 MB before compiled bytecode, just over the 225 MB standard limit.
 4. Create a deploy hook for `main` and save its address as the Actions secret `VERCEL_DEPLOY_HOOK` in the private repository.
 5. Run the workflow by hand, check the site, then uncomment the schedule.
