@@ -10,6 +10,7 @@ from common import get_bundle, get_fighter_features, probability_bar
 
 from ufc.modeling.predict import predict_card
 from ufc.scraping.http import make_session
+from ufc.scraping.sources import SourceError
 from ufc.scraping.upcoming import scrape_upcoming_card, scrape_upcoming_events
 from ufc.tracking.store import append_predictions, load_predictions
 
@@ -26,9 +27,13 @@ def upcoming_card(event_url: str) -> list[dict]:
     return scrape_upcoming_card(event_url, make_session())
 
 
-events = upcoming_events()
+try:
+    events = upcoming_events()
+except SourceError as exc:
+    st.error(str(exc))
+    st.stop()
 if not events:
-    st.info("No upcoming events found on ufcstats.com.")
+    st.info("No upcoming events found on Wikipedia.")
     st.stop()
 
 event = st.selectbox(
@@ -37,7 +42,11 @@ event = st.selectbox(
     format_func=lambda e: f"{e['name']} — {e['date']}",
 )
 
-bouts = upcoming_card(event["url"])
+try:
+    bouts = upcoming_card(event["url"])
+except SourceError as exc:
+    st.error(str(exc))
+    st.stop()
 if not bouts:
     st.info("No bouts listed for this event yet.")
     st.stop()

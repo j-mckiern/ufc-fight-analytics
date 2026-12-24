@@ -25,7 +25,7 @@ pending = predictions[predictions["status"] == "pending"]
 st.metric("Pending predictions", len(pending))
 
 if st.button("🔄 Fetch results & reconcile", type="primary",
-             help="Scrapes new events from ufcstats.com, then matches pending "
+             help="Fetches new results, then matches pending "
                   "predictions to actual results."):
     progress_box = st.status("Scraping new results…", expanded=True)
 

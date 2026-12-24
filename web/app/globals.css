@@ -152,9 +152,13 @@ button.bar:hover { filter: brightness(1.12); }
   .bar .name, .part.main .bar .name { font-size: 20px; }
   .bar .chance, .part.main .bar .chance { font-size: 22px; }
 }
+/* Lets "Women's strawweight" wrap, which leaves room for long names. */
+@media (max-width: 600px) { button.bar .cue { max-width: 84px; } }
+@media (max-width: 480px) { .bar .name.long, .part.main .bar .name.long { font-size: 15px; } }
 @media (max-width: 360px) {
   .bar { gap: 0 6px; }
   .bar .name, .part.main .bar .name { font-size: 16px; }
+  .bar .name.long, .part.main .bar .name.long { font-size: 13px; }
   .bar .cue { max-width: 84px; font-size: 13px; }
 }
 

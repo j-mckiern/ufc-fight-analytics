@@ -77,6 +77,8 @@ jobs:
       - name: Save odds
         id: odds
         continue-on-error: true
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: uv run --no-sync ufc save-odds
 
       - name: Export site data

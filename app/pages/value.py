@@ -1,8 +1,8 @@
 """Value Bets: compare the model against a sportsbook's odds to find +EV bets.
 
-Predictions come from the same pipeline as the Fight Card page (ufcstats card →
+Predictions come from the same pipeline as the Fight Card page (upcoming card →
 `predict_card`, giving real fighter ids and weight classes). Odds come live from
-fightodds.io. For each fight we convert the selected book's American price to an
+The Odds API. For each fight we convert the selected book's American price to an
 implied probability and flag a side when the model's probability beats it.
 """
 
@@ -21,11 +21,12 @@ from ufc.modeling.predict import FighterNotFoundError, predict_card, predict_mat
 from ufc.modeling.value import match_odds_to_predictions, sort_key_by_value
 from ufc.scraping.http import make_session
 from ufc.scraping.odds import fetch_event_odds, fetch_upcoming_odds_events
+from ufc.scraping.sources import SourceError
 from ufc.scraping.upcoming import scrape_upcoming_card, scrape_upcoming_events
 
 st.title("💰 Value Bets")
 st.caption(
-    "Live odds from [fightodds.io](https://fightodds.io). A fight is flagged when "
+    "Live odds from [The Odds API](https://the-odds-api.com). A fight is flagged when "
     "the model's win probability beats the book's implied probability (the price, "
     "vig included). For entertainment/analysis — bet responsibly."
 )
@@ -49,38 +50,38 @@ def odds_events() -> list[dict]:
 
 
 @st.cache_data(ttl=900, show_spinner="Fetching odds…")
-def event_odds(event_pk: int) -> dict:
+def event_odds(event_pk: str) -> dict:
     return fetch_event_odds(make_session(), event_pk)
 
 
-@st.cache_data(ttl=3600, show_spinner="Matching ufcstats card…")
-def ufcstats_upcoming() -> list[dict]:
+@st.cache_data(ttl=3600, show_spinner="Matching the fight card…")
+def card_events() -> list[dict]:
     return scrape_upcoming_events(make_session())
 
 
 @st.cache_data(ttl=3600, show_spinner="Fetching fight card…")
-def ufcstats_card(event_url: str) -> list[dict]:
+def event_card(event_url: str) -> list[dict]:
     return scrape_upcoming_card(event_url, make_session())
 
 
 def predictions_for_event(event: dict, odds_fights: list[dict]) -> list[dict]:
-    """Predict a card, preferring the ufcstats source (ids + weight class).
+    """Predict a card, preferring the card source (ids + weight class).
 
-    Matches the fightodds event to a ufcstats upcoming event by date; falls back
-    to predicting from fightodds fighter names (weight class unknown) when
-    ufcstats hasn't posted the card yet.
+    Matches the odds event to an upcoming card by date; falls back
+    to predicting from the odds feed's fighter names (weight class unknown) when
+    the card isn't listed yet.
     """
     bundle, ff = get_bundle(), get_fighter_features()
 
     match = next(
-        (e for e in ufcstats_upcoming() if e["date"] == event["date"]), None
+        (e for e in card_events() if e["date"] == event["date"]), None
     )
     if match is not None:
-        bouts = ufcstats_card(match["url"])
+        bouts = event_card(match["url"])
         if bouts:
             return predict_card(bundle, ff, bouts, event_date=event["date"])
 
-    # Fallback: resolve fighter ids from fightodds names (no weight class).
+    # Fallback: resolve fighter ids from the odds feed's names (no weight class).
     results = []
     for fight in odds_fights:
         base = {
@@ -108,16 +109,24 @@ def predictions_for_event(event: dict, odds_fights: list[dict]) -> list[dict]:
 
 
 # ---- event & sportsbook selection -------------------------------------------
-events = odds_events()
+try:
+    events = odds_events()
+except SourceError as exc:
+    st.error(str(exc))
+    st.stop()
 if not events:
-    st.info("No upcoming UFC events with odds found on fightodds.io.")
+    st.info("No upcoming UFC events found.")
     st.stop()
 
 event = st.selectbox(
     "Event", events, format_func=lambda e: f"{e['name']} — {e['date']}"
 )
 
-odds = event_odds(event["pk"])
+try:
+    odds = event_odds(event["pk"])
+except SourceError as exc:
+    st.error(str(exc))
+    st.stop()
 if not odds["fights"]:
     st.info("No odds posted for this event yet.")
     st.stop()
@@ -195,7 +204,7 @@ for r in rows:
         else:
             bet = "—"
     else:
-        reason = {"no_match": "not on fightodds", "cancelled": "cancelled",
+        reason = {"no_match": "no odds listed", "cancelled": "cancelled",
                   "no_price": f"no {book['short_name']} line"}
         a_cell = b_cell = "—"
         bet = reason.get(r["odds_status"], r["odds_status"])

@@ -13,6 +13,10 @@ function barFade(probA: number): string {
   return `linear-gradient(100deg, #c21f2b 0%, #58141c ${red}%, #0b0c10 ${dark.toFixed(1)}%, #132b69 ${blue}%, #1f52d6 100%)`;
 }
 
+/** A long word cannot wrap, so phones show it smaller. */
+const nameClass = (name: string) =>
+  name.split(/[\s-]/).some((word) => word.length > 10) ? "display name long" : "display name";
+
 /** Unbreakable spaces, so a narrow screen only wraps between the two notes. */
 function note({ pick, bet }: Fight, corner: Corner): string {
   const parts = [
@@ -33,7 +37,7 @@ const Cue = ({ fight, open }: { fight: Fight; open: boolean }) => (
 function FightRow({ fight: f, open, toggle }: { fight: Fight; open: boolean; toggle: (id: string) => void }) {
   const side = (corner: Corner) => (
     <span className={f.pick.corner === corner ? "who picked" : "who"}>
-      <span className="display name">{f[corner].short}</span>
+      <span className={nameClass(f[corner].short)}>{f[corner].short}</span>
       <span className="note">{note(f, corner)}</span>
     </span>
   );
@@ -53,9 +57,9 @@ function FightRow({ fight: f, open, toggle }: { fight: Fight; open: boolean; tog
 
 const NoPickRow = ({ fight }: { fight: NoPick }) => (
   <li className="bar no-pick">
-    <span className="who"><span className="display name">{fight.a}</span></span>
-    <span className="cue"><span>{fight.weightClass}</span><span>No pick, UFC debut</span></span>
-    <span className="who"><span className="display name">{fight.b}</span></span>
+    <span className="who"><span className={nameClass(fight.a)}>{fight.a}</span></span>
+    <span className="cue"><span>{fight.weightClass}</span><span>No pick, no UFC record</span></span>
+    <span className="who"><span className={nameClass(fight.b)}>{fight.b}</span></span>
   </li>
 );
 
