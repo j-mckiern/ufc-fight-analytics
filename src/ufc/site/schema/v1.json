@@ -827,7 +827,9 @@
         "train_fights",
         "test_fights",
         "test_from",
+        "evaluation",
         "feature_count",
+        "features",
         "weight_classes",
         "candidates",
         "data",
@@ -941,6 +943,51 @@
               }
             }
           }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evaluation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "accuracy",
+            "fights",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "holdout",
+                "walk_forward"
+              ]
+            },
+            "accuracy": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fights": {
+              "type": "integer"
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
         }
       }
     },
@@ -1031,10 +1078,10 @@
           ]
         },
         "fighter_a": {
-          "$ref": "#/$defs/fighter_profile"
+          "$ref": "#/$defs/fighter_detail"
         },
         "fighter_b": {
-          "$ref": "#/$defs/fighter_profile"
+          "$ref": "#/$defs/fighter_detail"
         },
         "prob_a": {
           "type": "number",
@@ -1048,6 +1095,184 @@
         },
         "predicted_winner_id": {
           "type": "string"
+        }
+      }
+    },
+    "cards": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "cards"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "date",
+              "bouts"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "bouts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "weight_class",
+                    "status",
+                    "fighter_a",
+                    "fighter_b",
+                    "prob_a",
+                    "predicted_winner_id",
+                    "model_version",
+                    "predicted_at",
+                    "section",
+                    "odds",
+                    "result"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "weight_class": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "predicted",
+                        "no_prediction"
+                      ]
+                    },
+                    "fighter_a": {
+                      "$ref": "#/$defs/fighter_detail"
+                    },
+                    "fighter_b": {
+                      "$ref": "#/$defs/fighter_detail"
+                    },
+                    "prob_a": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "predicted_winner_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model_version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "predicted_at": {
+                      "type": "string"
+                    },
+                    "section": {
+                      "enum": [
+                        "main",
+                        "prelims",
+                        "early_prelims",
+                        null
+                      ]
+                    },
+                    "odds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "book",
+                          "odds_a",
+                          "odds_b"
+                        ],
+                        "properties": {
+                          "book": {
+                            "type": "string"
+                          },
+                          "odds_a": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "odds_b": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "winner_id",
+                            "method",
+                            "correct"
+                          ],
+                          "properties": {
+                            "winner_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "method": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "correct": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

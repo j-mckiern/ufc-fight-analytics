@@ -1,0 +1,145 @@
+{{MMAevent card|Main card (Paramount+ / CBS)}}
+{{MMAevent bout
+|Welterweight
+|[[Max Holloway]]
+|def.
+|[[Conor McGregor]]
+|TKO (knee injury)
+|1
+|1:09
+|
+}}
+{{MMAevent bout
+|Lightweight
+|[[Paddy Pimblett]]
+|def.
+|[[Benoît Saint Denis]]
+|Technical Submission (Peruvian necktie)
+|1
+|0:52
+|
+}}
+{{MMAevent bout
+|Bantamweight
+|[[Mario Bautista]]
+|def.
+|[[Cory Sandhagen]]
+|Decision (unanimous) (29–28, 29–28, 29–28)
+|3
+|5:00
+|
+}}
+{{MMAevent bout
+|Flyweight
+|[[Brandon Royval]]
+|def.
+|[[Lone'er Kavanagh]]
+|Submission (rear-naked choke)
+|3
+|3:40
+|
+}}
+{{MMAevent bout
+|Lightweight
+|[[King Green]]
+|def.
+|[[Terrance McKinney]]
+|TKO (punches)
+|1
+|4:59
+|
+}}
+{{MMAevent card|Preliminary card (Paramount+ / CBS)|header=no}}
+{{MMAevent bout
+|Light Heavyweight
+|[[Robert Whittaker (fighter)|Robert Whittaker]]
+|def.
+|[[Nikita Krylov]]
+|TKO (jaw injury)
+|3
+|1:01
+|
+}}
+{{MMAevent bout
+|Heavyweight
+|[[Gable Steveson]]
+|def.
+|Elisha Ellison
+|KO (knees and punches)
+|1
+|2:31
+|
+}}
+{{MMAevent bout
+|Bantamweight
+|[[Adrian Yañez]]
+|def.
+|[[Cody Garbrandt]]
+|TKO (punches)
+|1
+|2:47
+|
+}}
+{{MMAevent bout
+|Featherweight
+|Luke Riley
+|def.
+|[[Kai Kamaka III]]
+|TKO (knees and punches)
+|1
+|3:03
+|
+}}
+{{MMAevent card|Early preliminary card (Paramount+)|header=no}}
+{{MMAevent bout
+|Women's Flyweight
+|[[Wang Cong]]
+|def.
+|[[Tracy Cortez]]
+|Decision (unanimous) (29–27, 29–27, 29–27)
+|3
+|5:00
+|Wang was deducted one point in round 2 due to an illegal knee to a grounded opponent.
+}}
+{{MMAevent bout
+|Middleweight
+|[[Damian Pinas]]
+|def.
+|[[César Almeida (fighter)|César Almeida]]
+|KO (punch)
+|1
+|4:44
+|
+}}
+{{MMAevent bout
+|Bantamweight
+|[[Farid Basharat]]
+|def.
+|John Garza
+|Decision (unanimous) (30–27, 30–27, 29–28)
+|3
+|5:00
+|
+}}
+{{MMAevent bout
+|Middleweight
+|Ryan Gandra
+|def.
+|[[Zachary Reese]]
+|TKO (punches)
+|1
+|1:15
+|
+}}
+{{MMAevent bout
+|Flyweight
+|Alessandro Costa
+|def.
+|[[Cody Durden]]
+|Submission (rear-naked choke)
+|2
+|2:19
+|
+}}
+{{MMAevent end|notes=yes}}
+

@@ -11,8 +11,8 @@ from ufc.features.build import build_training_data, load_fighter_features, save_
 from ufc.modeling.predict import FighterNotFoundError, predict_card
 from ufc.modeling.registry import load_model_bundle
 from ufc.modeling.train import train_and_save
-from ufc.site.export import StaleDataError, export_site, validate
-from ufc.site.matchup import matchup_response
+from ufc.site.export import StaleDataError, _evaluation, export_site, validate
+from ufc.site.matchup import matchup_response, shared_weight_class
 from ufc.tracking.odds_store import append_odds, find_odds_event, load_odds
 from ufc.tracking.reconcile import reconcile
 from ufc.tracking.store import (
@@ -130,6 +130,36 @@ def test_latest_odds_capture_wins(store, tmp_path):
     assert [o["side_a"]["odds"] for o in bout["offers"]] == [150]
 
 
+def test_cards_cover_every_saved_event(exported):
+    cards = _read(exported, "cards")["cards"]
+    assert [c["id"] for c in cards] == ["later", "next", "past"]
+    priced, debut = cards[1]["bouts"]
+    assert priced["odds"] == [{"book": "DraftKings", "odds_a": 180, "odds_b": -220}]
+    assert priced["result"] is None
+    assert priced["section"] is None
+    assert debut["status"] == "no_prediction" and debut["odds"] == []
+
+    [finished] = cards[2]["bouts"]
+    assert finished["status"] == "predicted" and finished["prob_a"] is not None
+    assert finished["result"]["winner_id"] == "f6"
+    # A past card shows only what was known going in, never its own result.
+    for side in ("fighter_a", "fighter_b"):
+        assert all(f["date"] < PAST["date"] for f in finished[side]["recent_fights"])
+
+
+def test_model_evaluation_prefers_walk_forward():
+    metrics = {"lr": {"accuracy": 0.7}}
+    meta = {"model_name": "lr", "metrics": metrics, "test_rows": 80, "cutoff": "2025-01-01"}
+    assert _evaluation(meta) == {"method": "holdout", "accuracy": 0.7, "fights": 80,
+                                 "from": "2025-01-01", "to": None}
+    meta["walk_forward"] = {
+        "folds": [{"start": "2023-01-01", "end": "2024-01-01", "n": 30},
+                  {"start": "2024-01-01", "end": "2025-01-01", "n": 40}],
+        "pooled": {"lr": {"accuracy": 0.6}}}
+    assert _evaluation(meta) == {"method": "walk_forward", "accuracy": 0.6, "fights": 70,
+                                 "from": "2023-01-01", "to": "2025-01-01"}
+
+
 def test_results_track_record(exported):
     results = _read(exported, "results")
     assert results["summary"]["scored"] == 1
@@ -170,10 +200,12 @@ def test_matchup_runtime_agrees_with_the_card(exported):
     bundle = load_model_bundle(runtime)
     features = pd.read_csv(runtime / "fighter_features.csv")
     card = _read(exported, "next_event")["event"]
+    recent = json.loads((runtime / "recent_fights.json").read_text())
     response = matchup_response(
-        bundle, features, "f1", "f2", "Lightweight", card["date"])
+        bundle, features, "f1", "f2", "Lightweight", card["date"], recent)
     validate("matchup", response)
     assert response["prob_a"] == card["bouts"][0]["prob_a"]
+    assert response["fighter_a"]["recent_fights"] == recent["f1"]
     assert "scikit-learn==" in (runtime / "requirements.txt").read_text()
 
 
@@ -187,6 +219,15 @@ def test_matchup_rejects_bad_requests(store):
         matchup_response(bundle, features, "f1", "f2", "Not A Class")
     with pytest.raises(FighterNotFoundError):
         matchup_response(bundle, features, "f1", "nobody")
+
+
+def test_shared_weight_class(store):
+    bundle = load_model_bundle(store[2])
+    recent = {"a": [{"weight_class": "Lightweight"}], "b": [{"weight_class": "Lightweight"}],
+              "c": [{"weight_class": "Middleweight"}]}
+    assert shared_weight_class(bundle, recent, "a", "b") == "Lightweight"
+    assert shared_weight_class(bundle, recent, "a", "c") is None
+    assert shared_weight_class(bundle, recent, "a", "unknown") is None
 
 
 def test_matchup_module_needs_only_runtime_packages():

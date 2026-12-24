@@ -27,6 +27,7 @@ from ufc.site.matchup import fighter_profile, integer, number, text, weight_clas
 from ufc.tracking.odds_store import load_odds
 from ufc.tracking.reconcile import accuracy_summary
 from ufc.tracking.retrain import load_retrain_log
+from ufc.tracking.section_store import load_sections
 from ufc.tracking.store import load_predictions, next_event_rows
 
 SCHEMA_PATH = Path(__file__).parent / "schema" / f"v{SCHEMA_VERSION}.json"
@@ -47,19 +48,20 @@ def validate(name: str, document: dict) -> None:
     ).validate(document)
 
 
-def _recent_fights(raw: tuple, fighter_id: str) -> list[dict]:
+def fight_histories(raw: tuple) -> dict[str, list[dict]]:
+    """Every fighter's fights, newest first."""
     fighters, fights, stats = raw
-    own = stats[stats["fighter_id"] == fighter_id].merge(fights, on="fight_id")
-    own = own.sort_values("event_date", ascending=False).head(RECENT_FIGHTS)
-    names = fighters.set_index("fighter_id")["name"]
-    rows = []
-    for _, fight in own.iterrows():
-        others = stats[
-            (stats["fight_id"] == fight["fight_id"])
-            & (stats["fighter_id"] != fighter_id)
-        ]["fighter_id"]
-        opponent_id = str(others.iloc[0]) if len(others) else None
-        rows.append({
+    rows = stats[["fight_id", "fighter_id", "result"]].merge(fights, on="fight_id")
+    pairs = rows[["fight_id", "fighter_id"]]
+    rows = rows.merge(pairs, on="fight_id", suffixes=("", "_other"))
+    rows = rows[rows["fighter_id"] != rows["fighter_id_other"]]
+    rows = rows.sort_values("event_date", ascending=False, kind="stable")
+    names = fighters.set_index("fighter_id")["name"].to_dict()
+
+    histories: dict[str, list[dict]] = {}
+    for fight in rows.to_dict("records"):
+        opponent_id = str(fight["fighter_id_other"])
+        histories.setdefault(str(fight["fighter_id"]), []).append({
             "date": str(fight["event_date"].date()),
             "opponent_id": opponent_id,
             "opponent_name": text(names.get(opponent_id)),
@@ -68,7 +70,7 @@ def _recent_fights(raw: tuple, fighter_id: str) -> list[dict]:
             "round": integer(fight["round"]),
             "weight_class": text(fight["weight_class"]),
         })
-    return rows
+    return histories
 
 
 def _event_header(rows: pd.DataFrame) -> dict | None:
@@ -82,22 +84,23 @@ def _event_header(rows: pd.DataFrame) -> dict | None:
     }
 
 
-def build_next_event(rows: pd.DataFrame, fighter_features: pd.DataFrame, raw) -> dict:
-    header = _event_header(rows)
+def _bouts(rows: pd.DataFrame, fighter_features: pd.DataFrame, histories: dict) -> list[dict]:
+    """Saved bouts with both fighters as they stood going into the event."""
     known = fighter_features.set_index("fighter_id", drop=False)
 
     def fighter(row, side: str) -> dict:
-        fighter_id = str(row[f"fighter_{side}_id"])
+        fighter_id, event_date = str(row[f"fighter_{side}_id"]), str(row["event_date"])
         if fighter_id in known.index:
-            profile = fighter_profile(known.loc[fighter_id], header["date"])
+            profile = fighter_profile(known.loc[fighter_id], event_date)
         else:
             profile = fighter_profile(pd.Series({
                 "fighter_id": fighter_id, "name": row[f"fighter_{side}_name"]}))
-        return {**profile, "recent_fights": _recent_fights(raw, fighter_id)}
+        earlier = [f for f in histories.get(fighter_id, []) if f["date"] < event_date]
+        return {**profile, "recent_fights": earlier[:RECENT_FIGHTS]}
 
     bouts = []
     for _, row in rows.iterrows():
-        predicted = row["status"] == "pending"
+        predicted = row["status"] != "skipped_debut"
         bouts.append({
             "id": str(row["prediction_id"]),
             "weight_class": text(row["weight_class"]),
@@ -109,8 +112,47 @@ def build_next_event(rows: pd.DataFrame, fighter_features: pd.DataFrame, raw) ->
             "model_version": text(row["model_version"]),
             "predicted_at": str(row["created_at"]),
         })
-    event = {**header, "bouts": bouts} if header else None
+    return bouts
+
+
+def build_next_event(
+    rows: pd.DataFrame, fighter_features: pd.DataFrame, histories: dict
+) -> dict:
+    header = _event_header(rows)
+    event = {**header, "bouts": _bouts(rows, fighter_features, histories)} if header else None
     return {"schema_version": SCHEMA_VERSION, "event": event}
+
+
+def build_cards(
+    predictions: pd.DataFrame, odds: pd.DataFrame, fighter_features: pd.DataFrame,
+    histories: dict, sections: dict[str, str],
+) -> dict:
+    """Every saved card, newest first, with each bout's section, latest prices and result."""
+    latest = odds[odds["captured_at"]
+                  == odds.groupby("prediction_id")["captured_at"].transform("max")]
+    prices: dict[str, list[dict]] = {}
+    for o in latest.to_dict("records"):
+        prices.setdefault(str(o["prediction_id"]), []).append({
+            "book": str(o["book_name"]),
+            "odds_a": integer(o["odds_a"]), "odds_b": integer(o["odds_b"]),
+        })
+
+    def result(row) -> dict | None:
+        if row["status"] not in ("reconciled", "no_result"):
+            return None
+        return {"winner_id": text(row["actual_winner_id"]),
+                "method": text(row["actual_method"]),
+                "correct": None if pd.isna(row["correct"]) else bool(row["correct"])}
+
+    ordered = predictions.sort_values("event_date", ascending=False, kind="stable")
+    cards = []
+    for _, rows in ordered.groupby("event_id", sort=False):
+        bouts = _bouts(rows, fighter_features, histories)
+        for bout, (_, row) in zip(bouts, rows.iterrows(), strict=True):
+            bout |= {"section": sections.get(bout["id"]),
+                     "odds": prices.get(bout["id"], []), "result": result(row)}
+        cards.append({**_event_header(rows), "bouts": bouts})
+    return {"schema_version": SCHEMA_VERSION, "cards": cards}
 
 
 def _offer(prob_a: float, odds: pd.Series) -> dict:
@@ -208,6 +250,24 @@ def build_results(predictions: pd.DataFrame) -> dict:
     }
 
 
+def _evaluation(meta: dict) -> dict:
+    """The most trustworthy accuracy on record for the current model.
+
+    Older bundles have only the holdout, which flatters the model because career
+    averages include fights that came later.
+    """
+    walk = meta.get("walk_forward") or {}
+    if walk.get("folds"):
+        folds = walk["folds"]
+        return {"method": "walk_forward",
+                "accuracy": number(walk["pooled"][meta["model_name"]]["accuracy"]),
+                "fights": sum(f["n"] for f in folds),
+                "from": str(folds[0]["start"])[:10], "to": str(folds[-1]["end"])[:10]}
+    return {"method": "holdout",
+            "accuracy": number(meta["metrics"][meta["model_name"]]["accuracy"]),
+            "fights": meta["test_rows"], "from": str(meta["cutoff"])[:10], "to": None}
+
+
 def build_model_status(bundle: ModelBundle, raw, retrain_log: list[dict]) -> dict:
     fighters, fights, _ = raw
     meta = bundle.metadata
@@ -218,7 +278,9 @@ def build_model_status(bundle: ModelBundle, raw, retrain_log: list[dict]) -> dic
         "train_fights": meta["train_rows"],
         "test_fights": meta["test_rows"],
         "test_from": meta["cutoff"],
+        "evaluation": _evaluation(meta),
         "feature_count": len(bundle.feature_cols),
+        "features": list(bundle.feature_cols),
         "weight_classes": weight_classes(bundle),
         "candidates": [
             {"algorithm": name,
@@ -254,11 +316,16 @@ def build_fighter_index(fighter_features: pd.DataFrame) -> dict:
     }
 
 
-def _write_matchup_runtime(out: Path, model_dir: Path, features: pd.DataFrame) -> None:
+def _write_matchup_runtime(
+    out: Path, model_dir: Path, features: pd.DataFrame, histories: dict
+) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name in ("model.joblib", "metadata.json"):
         shutil.copyfile(model_dir / name, out / name)
     features.to_csv(out / "fighter_features.csv", index=False)
+    recent = {i: fights[:RECENT_FIGHTS] for i, fights in histories.items()}
+    (out / "recent_fights.json").write_text(
+        json.dumps(recent, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     # A pickled scikit-learn model is only safe to load on the version that made it.
     (out / "requirements.txt").write_text(
         "".join(f"{package}=={version(package)}\n" for package in RUNTIME_PACKAGES)
@@ -294,10 +361,14 @@ def export_site(
     features = load_fighter_features(data_dir / "prepared")
     predictions = load_predictions(data_dir / "predictions.csv")
     rows = next_event_rows(predictions, today)
+    odds = load_odds(data_dir / "odds.csv")
+    histories = fight_histories(raw)
 
     documents = {
-        "next_event": build_next_event(rows, features, raw),
-        "value_bets": build_value_bets(rows, load_odds(data_dir / "odds.csv")),
+        "next_event": build_next_event(rows, features, histories),
+        "value_bets": build_value_bets(rows, odds),
+        "cards": build_cards(predictions, odds, features, histories,
+                             load_sections(data_dir / "card_sections.csv")),
         "results": build_results(predictions),
         "model": build_model_status(
             bundle, raw, load_retrain_log(model_dir.parent)),
@@ -320,5 +391,5 @@ def export_site(
     json_dir.mkdir(parents=True, exist_ok=True)
     for name, body in encoded.items():
         (json_dir / f"{name}.json").write_text(body + "\n", encoding="utf-8")
-    _write_matchup_runtime(out_dir / "matchup", model_dir, features)
+    _write_matchup_runtime(out_dir / "matchup", model_dir, features, histories)
     return documents["manifest"]

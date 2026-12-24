@@ -92,6 +92,7 @@ def cmd_predict_card(args) -> None:
     if args.save:
         added = append_predictions(results, event)
         print(f"\nSaved {added} predictions to {config.PREDICTIONS_CSV}")
+        cmd_save_sections(args)
     else:
         print("\n(run with --save to record these predictions)")
 
@@ -177,6 +178,25 @@ def cmd_save_odds(args) -> None:
     print(f"Saved {added} prices for {event['name']}.")
 
 
+def cmd_save_sections(args) -> None:
+    from datetime import date
+
+    import requests
+
+    from ufc.scraping.http import make_session
+    from ufc.tracking.section_store import update_sections
+    from ufc.tracking.store import load_predictions
+
+    try:
+        placed = update_sections(
+            load_predictions(), make_session(), date.today().isoformat())
+    except requests.RequestException as exc:
+        # The site still works without them, so never fail an update over this.
+        print(f"Could not look up main card and prelims: {exc}")
+        return
+    print(f"Placed {placed} fights on the main card or prelims.")
+
+
 def cmd_export_site(args) -> None:
     from pathlib import Path
 
@@ -234,6 +254,9 @@ def main() -> None:
     sub.add_parser(
         "save-odds", help="Record current odds for the next saved event"
     ).set_defaults(func=cmd_save_odds)
+    sub.add_parser(
+        "save-sections", help="Look up which saved fights are main card or prelims"
+    ).set_defaults(func=cmd_save_sections)
     export_site = sub.add_parser(
         "export-site", help="Write the website's JSON and matchup runtime"
     )
